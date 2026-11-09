@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Notify bell: knob, body, clapper. Centered in the adaptive-icon safe zone. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24.5a3.5,3.5 0 1,0 0.001,0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,31c-11.6,0 -21,9.4 -21,21v15c0,4.2 -1.4,8.3 -4,11.7l-2.4,3.2c-1.6,2.1 -0.4,5.1 2.2,5.1h50.4c2.6,0 3.8,-3 2.2,-5.1l-2.4,-3.2c-2.6,-3.4 -4,-7.5 -4,-11.7V52c0,-11.6 -9.4,-21 -21,-21z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,82.5a4,4 0 1,0 0.001,0z" />
+</vector>
