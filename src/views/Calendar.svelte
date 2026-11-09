@@ -137,7 +137,7 @@
       {@const isToday = cell === t}
       {@const isSel = cell === selected}
       <button
-        class="pressable relative grid aspect-square place-items-center rounded-xl text-[13px] transition-colors duration-200
+        class="pressable relative grid aspect-square place-items-center rounded-xl text-[13px]
           {isSel
           ? 'bg-[#7c9cff] font-bold text-[#0b0d12]'
           : isToday
@@ -190,7 +190,7 @@
       : ''}"
   >
     <button
-      class="pressable grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors {ev.done
+      class="pressable grid h-6 w-6 shrink-0 place-items-center rounded-full border {ev.done
         ? 'border-[#7fe0a7] bg-[#7fe0a7]/20 text-[#7fe0a7]'
         : 'border-white/20 text-transparent'}"
       onclick={() => toggleDone(ev)}

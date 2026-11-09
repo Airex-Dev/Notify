@@ -134,7 +134,7 @@
 </div>
 
 <!-- summary -->
-<div class="card rise mb-3 grid grid-cols-3 divide-x divide-white/6" style="--delay: 60ms">
+<div class="card mb-3 grid grid-cols-3 divide-x divide-white/6">
   <div class="px-2 py-3.5 text-center">
     <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Spent</div>
     <div class="mt-1 text-[15px] font-semibold tabular-nums text-[#ff8f8f]">{shortMoney(spent)}</div>
@@ -145,13 +145,19 @@
   </div>
   <div class="px-2 py-3.5 text-center">
     <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Left</div>
-    <div class="mt-1 text-[15px] font-semibold tabular-nums">{shortMoney(income - spent)}</div>
+    <div
+      class="mt-1 text-[15px] font-semibold tabular-nums {income - spent < 0
+        ? 'text-[#ff8f8f]'
+        : ''}"
+    >
+      {shortMoney(income - spent)}
+    </div>
   </div>
 </div>
 
 <!-- category breakdown -->
 {#if byCategory().length > 0}
-  <div class="card rise mb-3 p-4" style="--delay: 100ms">
+  <div class="card mb-3 p-4">
     <div class="mb-3 text-[13px] font-semibold">By category</div>
     <div class="space-y-3">
       {#each byCategory() as [cat, amt], i (cat)}
@@ -272,7 +278,7 @@
   <div class="mt-3 flex flex-wrap gap-2">
     {#each chips as c (c.name)}
       <button
-        class="pressable inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors {formCategory ===
+        class="pressable inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] {formCategory ===
         c.name
           ? 'border-[#7c9cff] bg-[#7c9cff]/15 text-[#7c9cff]'
           : 'border-white/10 bg-white/5 text-[#c5c9d3]'}"

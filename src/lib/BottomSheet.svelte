@@ -12,7 +12,7 @@
 
   function sheetIn(_node: HTMLElement) {
     return {
-      duration: 380,
+      duration: 360,
       easing: cubicOut,
       css: (t: number) => `transform: translateY(${(1 - t) * 100}%)`,
     }
@@ -20,7 +20,7 @@
 
   function sheetOut(_node: HTMLElement) {
     return {
-      duration: 240,
+      duration: 220,
       easing: cubicIn,
       css: (t: number) => `transform: translateY(${(1 - t) * 100}%)`,
     }

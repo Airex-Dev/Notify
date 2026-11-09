@@ -17,6 +17,8 @@
 
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* iOS-like sheet curve: fast out, gentle settle */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html,
@@ -110,12 +112,20 @@ a {
   transition:
     transform 0.18s var(--ease-spring),
     opacity 0.18s ease,
-    background-color 0.18s ease,
-    border-color 0.18s ease;
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
   will-change: transform;
 }
 .pressable:active {
   transform: scale(0.965);
+}
+
+/* Filled controls settle back with a touch more spring. */
+.pressable:active:disabled,
+.pressable:disabled:active {
+  transform: none;
 }
 
 /* ---------- motion ---------- */

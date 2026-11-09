@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { writable } from 'svelte/store'
-  import { fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
   import { requestPermission, scheduleDailyCheckIns } from './lib/notify'
   import Dashboard from './views/Dashboard.svelte'
@@ -35,12 +34,25 @@
   } as const
 
   const View = $derived(views[$tab])
+
+  /**
+   * Single, subtle settle for a view change. Starts part-visible so there is
+   * no blank flash while the old view is already gone.
+   */
+  function viewIn(_node: HTMLElement) {
+    return {
+      duration: 280,
+      easing: cubicOut,
+      css: (t: number) =>
+        `opacity: ${0.4 + 0.6 * t}; transform: translateY(${(1 - t) * 10}px)`,
+    }
+  }
 </script>
 
 <div class="relative flex h-full flex-col overflow-hidden">
   <main bind:this={mainEl} class="scroll-y safe-top relative flex-1 px-4 pb-6">
     {#key $tab}
-      <div in:fly={{ y: 14, duration: 320, easing: cubicOut }}>
+      <div in:viewIn>
         <View />
       </div>
     {/key}

@@ -72,7 +72,7 @@
   ></div>
   {#each ['inbox', 'daily'] as k (k)}
     <button
-      class="pressable relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-semibold transition-colors {kind ===
+      class="pressable relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-semibold {kind ===
       k
         ? 'text-[#0b0d12]'
         : 'text-[#8b91a1]'}"
@@ -125,7 +125,7 @@
         : ''}"
     >
       <button
-        class="pressable mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors {note.done
+        class="pressable mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border {note.done
           ? 'border-[#7fe0a7] bg-[#7fe0a7]/20 text-[#7fe0a7]'
           : 'border-white/20 text-transparent'}"
         onclick={() => toggleDone(note.id, note.done)}

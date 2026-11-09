@@ -101,7 +101,7 @@
   <div class="card mb-3 p-4">
     <div class="flex items-center gap-3">
       <button
-        class="pressable relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition-colors duration-300
+        class="pressable relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl border
           {checked
           ? 'border-[#7c9cff]/40 bg-[#7c9cff]/15 text-[#7c9cff]'
           : 'border-white/10 bg-white/5 text-[#8b91a1]'}"
@@ -140,18 +140,22 @@
     </div>
 
     <!-- last 7 days -->
-    <div class="mt-3.5 flex gap-1.5">
+    <div class="mt-3.5 flex items-center justify-between px-0.5">
+      <span class="text-[11px] font-medium text-[#8b91a1]">This week</span>
+      <span class="text-[11px] tabular-nums text-[#5c6272]">{week}/7</span>
+    </div>
+    <div class="mt-2 flex gap-1.5">
       {#each last7 as d (d)}
         {@const done = ($allChecks ?? []).some((c) => c.habitId === habit.id && c.date === d)}
         {@const isToday = d === t}
         <div class="flex flex-1 flex-col items-center gap-1">
           <div
-            class="h-7 w-full rounded-lg transition-colors duration-300 {done
+            class="h-6 w-full rounded-md transition-colors {done
               ? 'bg-[#7fe0a7]/70'
-              : 'bg-white/5'} {isToday ? 'ring-1 ring-inset ring-white/20' : ''}"
+              : 'bg-white/5'} {isToday ? 'ring-1 ring-inset ring-[#7c9cff]/60' : ''}"
             title={d}
           ></div>
-          <span class="text-[9px] text-[#5c6272]">
+          <span class="text-[9px] font-medium {isToday ? 'text-[#7c9cff]' : 'text-[#5c6272]'}">
             {new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'narrow' })}
           </span>
         </div>
@@ -164,7 +168,7 @@
   <div class="mb-4 flex flex-wrap gap-2">
     {#each icons as i (i)}
       <button
-        class="pressable grid h-10 w-10 place-items-center rounded-xl transition-colors {icon === i
+        class="pressable grid h-10 w-10 place-items-center rounded-xl {icon === i
           ? 'bg-[#7c9cff]/20 text-[#7c9cff] ring-1 ring-[#7c9cff]'
           : 'bg-white/5 text-[#8b91a1]'}"
         onclick={() => (icon = i)}

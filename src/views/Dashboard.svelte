@@ -1,7 +1,7 @@
 <script lang="ts">
   import { db, getSetting, setSetting } from '../lib/db'
   import { fromDexie } from '../lib/query'
-  import { money, today } from '../lib/format'
+  import { addDays, fromISO, money, today } from '../lib/format'
   import PageHeader from '../lib/PageHeader.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
@@ -12,6 +12,7 @@
   const habits = fromDexie(() => db.habits.toArray().then((a) => a.filter((h) => !h.archived)))
   const checks = fromDexie(() => db.habitChecks.where('date').equals(t).toArray())
   const notes = fromDexie(() => db.notes.toArray())
+  const nextEvent = fromDexie(() => db.events.where('date').aboveOrEqual(t).first())
 
   const spent = $derived(
     ($txs ?? [])
@@ -66,6 +67,22 @@
     document.querySelector<HTMLButtonElement>('nav button[data-tab="habits"]')?.click()
   }
 
+  function goToCalendar() {
+    document.querySelector<HTMLButtonElement>('nav button[data-tab="calendar"]')?.click()
+  }
+
+  const nextLabel = $derived.by(() => {
+    const e = $nextEvent
+    if (!e) return ''
+    if (e.date === t) return 'Today'
+    if (e.date === addDays(t, 1)) return 'Tomorrow'
+    return fromISO(e.date).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    })
+  })
+
   const greeting = $derived.by(() => {
     const h = new Date().getHours()
     if (h < 12) return 'Good morning'
@@ -83,35 +100,29 @@
 <PageHeader title="Notify" />
 
 <!-- greeting -->
-<div class="rise mb-5" style="--delay: 30ms">
+<div class="mb-5">
   <div class="text-[28px] font-semibold leading-tight tracking-[-0.03em]">{greeting}</div>
   <div class="mt-1 text-[13px] text-[#8b91a1]">{dateLine}</div>
 </div>
 
-<!-- check-ins -->
-<div class="rise mb-3 grid grid-cols-2 gap-2.5" style="--delay: 70ms">
-  <div class="card flex items-center gap-3 p-3.5">
-    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ffb86b]/10 text-[#ffb86b]">
-      <AppIcon name="sun" size={18} />
-    </span>
-    <div class="min-w-0">
-      <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Morning</div>
-      <div class="text-[15px] font-semibold tabular-nums">08:30</div>
-    </div>
-  </div>
-  <div class="card flex items-center gap-3 p-3.5">
-    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#a78bfa]/12 text-[#b7a6ff]">
-      <AppIcon name="moon" size={18} />
-    </span>
-    <div class="min-w-0">
-      <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Evening</div>
-      <div class="text-[15px] font-semibold tabular-nums">23:30</div>
-    </div>
-  </div>
+<!-- reminders strip -->
+<div class="mb-4 flex items-center gap-4 px-1 text-[12px] text-[#8b91a1]">
+  <span class="inline-flex items-center gap-1.5">
+    <AppIcon name="bell" size={13} class="text-[#7c9cff]" />
+    Check-ins
+  </span>
+  <span class="inline-flex items-center gap-1.5">
+    <AppIcon name="sun" size={13} class="text-[#ffb86b]" />
+    08:30
+  </span>
+  <span class="inline-flex items-center gap-1.5">
+    <AppIcon name="moon" size={13} class="text-[#b7a6ff]" />
+    23:30
+  </span>
 </div>
 
 <!-- money today -->
-<div class="card rise mb-3 p-4" style="--delay: 110ms">
+<div class="card mb-3 p-4">
   <div class="flex items-start justify-between gap-3">
     <div class="min-w-0">
       <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">
@@ -149,10 +160,8 @@
   {#if dailyBudget > 0}
     <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/6">
       <div
-        class="h-full rounded-full transition-[width] duration-700 ease-out {over
-          ? 'bg-[#ff8f8f]'
-          : 'bg-[#7fe0a7]'}"
-        style="width: {budgetPct}%"
+        class="grow-x h-full rounded-full {over ? 'bg-[#ff8f8f]' : 'bg-[#7fe0a7]'}"
+        style="width: {budgetPct}%; --delay: 0ms"
       ></div>
     </div>
     <div class="mt-2 flex justify-between text-[11px] tabular-nums text-[#5c6272]">
@@ -182,8 +191,7 @@
 
 <!-- habits today -->
 <button
-  class="card pressable rise mb-3 flex w-full items-center gap-3.5 p-4 text-left"
-  style="--delay: 150ms"
+  class="card pressable mb-3 flex w-full items-center gap-3.5 p-4 text-left"
   onclick={goToHabits}
 >
   <div class="relative h-12 w-12 shrink-0">
@@ -220,8 +228,28 @@
   <AppIcon name="chevron-right" size={18} class="shrink-0 text-[#5c6272]" />
 </button>
 
+<!-- next up -->
+<button
+  class="card pressable mb-3 flex w-full items-center gap-3.5 p-4 text-left"
+  onclick={goToCalendar}
+>
+  <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-[#b7bcc8]">
+    <AppIcon name="calendar" size={18} />
+  </span>
+  <div class="min-w-0 flex-1">
+    <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Next up</div>
+    {#if $nextEvent}
+      <div class="truncate text-[14px] font-medium">{$nextEvent.title}</div>
+      <div class="text-[12px] text-[#8b91a1]">{nextLabel} · {$nextEvent.time ?? 'All day'}</div>
+    {:else}
+      <div class="text-[13px] text-[#5c6272]">Nothing scheduled</div>
+    {/if}
+  </div>
+  <AppIcon name="chevron-right" size={18} class="shrink-0 text-[#5c6272]" />
+</button>
+
 <!-- priorities -->
-<div class="card rise p-4" style="--delay: 190ms">
+<div class="card p-4">
   <div class="mb-3 flex items-center justify-between">
     <div class="text-[13px] font-semibold">Top priorities</div>
     <span class="text-[11px] tabular-nums text-[#5c6272]">{priorities.length}/3</span>

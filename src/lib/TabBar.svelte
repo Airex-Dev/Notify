@@ -23,7 +23,7 @@
   <div class="relative grid grid-cols-5 px-1 pt-1.5">
     <!-- sliding active pill -->
     <div
-      class="pointer-events-none absolute inset-y-1.5 left-1 w-[calc((100%-0.5rem)/5)] transition-transform duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
+      class="pointer-events-none absolute inset-y-1.5 left-1 w-[calc((100%-0.5rem)/5)] transition-transform duration-[340ms] ease-[cubic-bezier(.22,1,.36,1)]"
       style="transform: translateX({index * 100}%)"
     >
       <div class="mx-1 h-full rounded-2xl bg-white/[0.06] ring-1 ring-inset ring-white/5"></div>
