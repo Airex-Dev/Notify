@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { slide } from 'svelte/transition'
   import { db, type CalendarEvent } from '../lib/db'
   import { fromDexie } from '../lib/query'
   import { addDays, fromISO, isSameMonth, monthLabel, today, toISO } from '../lib/format'
   import { cancelReminder, scheduleReminder } from '../lib/notify'
   import PageHeader from '../lib/PageHeader.svelte'
   import BottomSheet from '../lib/BottomSheet.svelte'
+  import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
 
   const t = today()
@@ -94,18 +96,34 @@
 
 <PageHeader title="Calendar">
   {#snippet action()}
-    <button class={btn.ghost} onclick={() => (adding = true)}>+ Event</button>
+    <button class={btn.ghost} onclick={() => (adding = true)}>
+      <AppIcon name="plus" size={15} strokeWidth={2.2} />
+      Event
+    </button>
   {/snippet}
 </PageHeader>
 
-<div class="mb-3 flex items-center justify-between">
-  <button class={btn.ghost} onclick={() => shift(-1)}>‹</button>
-  <div class="text-sm font-semibold text-[#b7bcc8]">{monthLabel(monthStart)}</div>
-  <button class={btn.ghost} onclick={() => shift(1)}>›</button>
+<!-- month switcher -->
+<div class="mb-3 flex items-center justify-between rounded-2xl border border-white/6 bg-white/[0.03] p-1">
+  <button
+    class="pressable grid h-9 w-9 place-items-center rounded-xl text-[#8b91a1]"
+    aria-label="Previous month"
+    onclick={() => shift(-1)}
+  >
+    <AppIcon name="chevron-left" size={18} />
+  </button>
+  <div class="text-[13px] font-semibold tracking-wide">{monthLabel(monthStart)}</div>
+  <button
+    class="pressable grid h-9 w-9 place-items-center rounded-xl text-[#8b91a1]"
+    aria-label="Next month"
+    onclick={() => shift(1)}
+  >
+    <AppIcon name="chevron-right" size={18} />
+  </button>
 </div>
 
 <!-- grid -->
-<div class="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-[#5c616e]">
+<div class="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-[#5c6272]">
   {#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as d, i (i)}
     <div>{d}</div>
   {/each}
@@ -119,13 +137,13 @@
       {@const isToday = cell === t}
       {@const isSel = cell === selected}
       <button
-        class="relative grid aspect-square place-items-center rounded-xl text-[13px] transition
+        class="pressable relative grid aspect-square place-items-center rounded-xl text-[13px] transition-colors duration-200
           {isSel
-          ? 'bg-[#7c9cff] font-bold text-[#0f1115]'
+          ? 'bg-[#7c9cff] font-bold text-[#0b0d12]'
           : isToday
             ? 'bg-white/8 font-semibold text-[#7c9cff]'
             : isSameMonth(cell, cursor)
-              ? 'text-[#c5c9d3] active:bg-white/5'
+              ? 'text-[#c5c9d3]'
               : 'text-[#3d414b]'}"
         onclick={() => (selected = cell)}
       >
@@ -140,38 +158,62 @@
 
 <!-- selected day -->
 <div class="mb-2 flex items-center justify-between px-1">
-  <div class="text-sm font-semibold">
+  <div class="text-[14px] font-semibold">
     {selected === t
       ? 'Today'
-      : fromISO(selected).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+      : fromISO(selected).toLocaleDateString(undefined, {
+          weekday: 'long',
+          month: 'short',
+          day: 'numeric',
+        })}
   </div>
-  <button class="text-sm text-[#7c9cff]" onclick={() => (adding = true)}>+ Add</button>
+  <button class="pressable text-[13px] font-medium text-[#7c9cff]" onclick={() => (adding = true)}>
+    + Add
+  </button>
 </div>
 
 {#if dayEvents.length === 0}
-  <div class="mt-4 rounded-2xl border border-dashed border-white/10 p-5 text-center text-sm text-[#5c616e]">
-    No events for this day
+  <div
+    class="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-5 py-7 text-center"
+  >
+    <span class="mb-2 grid h-10 w-10 place-items-center rounded-full bg-white/5 text-[#5c6272]">
+      <AppIcon name="calendar" size={18} />
+    </span>
+    <div class="text-[13px] text-[#5c6272]">No events for this day</div>
   </div>
 {/if}
 
 {#each dayEvents as ev (ev.id)}
-  <div class="mb-2 flex items-center gap-3 rounded-2xl border border-white/8 bg-[#171a21] px-3 py-3 {ev.done ? 'opacity-50' : ''}">
+  <div
+    class="card mb-2 flex items-center gap-3 px-3.5 py-3 transition-opacity duration-300 {ev.done
+      ? 'opacity-50'
+      : ''}"
+  >
     <button
-      class="grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[13px] transition {ev.done
-        ? 'border-[#7fe0a7] bg-[#7fe0a7]/25 text-[#7fe0a7]'
-        : 'border-white/20'}"
+      class="pressable grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors {ev.done
+        ? 'border-[#7fe0a7] bg-[#7fe0a7]/20 text-[#7fe0a7]'
+        : 'border-white/20 text-transparent'}"
       onclick={() => toggleDone(ev)}
       aria-label="Toggle done"
     >
-      {ev.done ? '✓' : ''}
+      <AppIcon name="check" size={13} strokeWidth={2.6} />
     </button>
     <div class="min-w-0 flex-1">
       <div class="truncate text-[14px] font-medium {ev.done ? 'line-through' : ''}">{ev.title}</div>
-      <div class="text-[11px] text-[#8a8f9c]">
-        {ev.time ?? 'All day'}{ev.remind ? ' · 🔔' : ''}
+      <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#8b91a1]">
+        <span>{ev.time ?? 'All day'}</span>
+        {#if ev.remind}
+          <AppIcon name="bell" size={11} />
+        {/if}
       </div>
     </div>
-    <button class="px-1 text-[#5c616e] active:text-red-400" aria-label="Delete event" onclick={() => remove(ev)}>✕</button>
+    <button
+      class="pressable grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#5c6272]"
+      aria-label="Delete event"
+      onclick={() => remove(ev)}
+    >
+      <AppIcon name="x" size={14} />
+    </button>
   </div>
 {/each}
 
@@ -179,19 +221,56 @@
   <input class={input} placeholder="What's happening?" bind:value={title} />
   <input class="{input} mt-3" type="date" bind:value={selected} />
 
-  <label class="mt-3 flex items-center justify-between text-sm">
+  <div class="mt-4 flex items-center justify-between text-[14px]">
     <span>All day</span>
-    <input type="checkbox" bind:checked={allDay} class="h-5 w-5 accent-[#7c9cff]" />
-  </label>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={allDay}
+      aria-label="All day"
+      class="relative h-6 w-11 rounded-full transition-colors duration-300 {allDay
+        ? 'bg-[#7c9cff]'
+        : 'bg-white/10'}"
+      onclick={() => (allDay = !allDay)}
+    >
+      <span
+        class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] {allDay
+          ? 'translate-x-5'
+          : ''}"
+      ></span>
+    </button>
+  </div>
 
   {#if !allDay}
-    <input class="{input} mt-3" type="time" bind:value={time} />
+    <div transition:slide={{ duration: 220 }}>
+      <input class="{input} mt-3" type="time" bind:value={time} />
+    </div>
   {/if}
 
-  <label class="mt-3 flex items-center justify-between text-sm">
-    <span>🔔 Remind me</span>
-    <input type="checkbox" bind:checked={remind} class="h-5 w-5 accent-[#7c9cff]" />
-  </label>
+  <div class="mt-4 flex items-center justify-between text-[14px]">
+    <span class="inline-flex items-center gap-2">
+      <AppIcon name="bell" size={15} class="text-[#8b91a1]" />
+      Remind me
+    </span>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={remind}
+      aria-label="Remind me"
+      class="relative h-6 w-11 rounded-full transition-colors duration-300 {remind
+        ? 'bg-[#7c9cff]'
+        : 'bg-white/10'}"
+      onclick={() => (remind = !remind)}
+    >
+      <span
+        class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] {remind
+          ? 'translate-x-5'
+          : ''}"
+      ></span>
+    </button>
+  </div>
 
-  <button class="{btn.primary} mt-4" class:opacity-40={!valid} disabled={!valid} onclick={save}>Save event</button>
+  <button class="{btn.primary} mt-5" class:opacity-40={!valid} disabled={!valid} onclick={save}>
+    Save event
+  </button>
 </BottomSheet>

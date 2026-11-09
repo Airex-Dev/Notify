@@ -4,6 +4,7 @@
   import { addDays, today } from '../lib/format'
   import PageHeader from '../lib/PageHeader.svelte'
   import BottomSheet from '../lib/BottomSheet.svelte'
+  import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
 
   const habits = fromDexie(() => db.habits.toArray().then((all) => all.filter((h) => !h.archived)))
@@ -46,7 +47,18 @@
 
   let adding = $state(false)
   let name = $state('')
-  const icons = ['🏃', '🧘', '📚', '💧', '🛏️', '🥗', '🎧', '✍️', '🧹', '💪']
+  const icons = [
+    'footprints',
+    'dumbbell',
+    'book-open',
+    'droplets',
+    'moon',
+    'salad',
+    'headphones',
+    'pen-line',
+    'sparkles',
+    'heart',
+  ]
   let icon = $state(icons[0])
 
   async function save() {
@@ -64,13 +76,21 @@
 
 <PageHeader title="Habits">
   {#snippet action()}
-    <button class={btn.ghost} onclick={() => (adding = true)}>+ New</button>
+    <button class={btn.ghost} onclick={() => (adding = true)}>
+      <AppIcon name="plus" size={15} strokeWidth={2.2} />
+      New
+    </button>
   {/snippet}
 </PageHeader>
 
 {#if ($habits ?? []).length === 0}
-  <div class="mt-10 text-center text-sm text-[#5c616e]">
-    No habits yet.<br />Add one small daily habit to start a streak.
+  <div class="mt-10 flex flex-col items-center text-center">
+    <span class="mb-3 grid h-12 w-12 place-items-center rounded-full bg-white/5 text-[#5c6272]">
+      <AppIcon name="check-circle" size={22} />
+    </span>
+    <div class="text-[13px] leading-relaxed text-[#5c6272]">
+      No habits yet.<br />Add one small daily habit to start a streak.
+    </div>
   </div>
 {/if}
 
@@ -78,44 +98,60 @@
   {@const checked = todaySet.has(habit.id!)}
   {@const sc = streak(habit.id!)}
   {@const week = weekScore(habit.id!)}
-  <div class="mb-3 rounded-2xl border border-white/8 bg-[#171a21] p-4">
+  <div class="card mb-3 p-4">
     <div class="flex items-center gap-3">
       <button
-        class="grid h-11 w-11 shrink-0 place-items-center rounded-full border text-xl transition-all
+        class="pressable relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition-colors duration-300
           {checked
-          ? 'border-[#7fe0a7] bg-[#7fe0a7]/20'
-          : 'border-white/15 bg-white/5 grayscale opacity-60'}"
+          ? 'border-[#7c9cff]/40 bg-[#7c9cff]/15 text-[#7c9cff]'
+          : 'border-white/10 bg-white/5 text-[#8b91a1]'}"
         onclick={() => toggle(habit)}
         aria-label="Toggle {habit.name}"
       >
-        {habit.icon}
+        <AppIcon name={habit.icon} size={22} />
+        {#if checked}
+          <span
+            class="pop absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-[#7fe0a7] text-[#0b0d12]"
+          >
+            <AppIcon name="check" size={11} strokeWidth={3} />
+          </span>
+        {/if}
       </button>
       <div class="min-w-0 flex-1">
-        <div class="truncate font-semibold {checked ? 'text-[#e7e9ee]' : 'text-[#b7bcc8]'}">
+        <div class="truncate text-[14px] font-semibold {checked ? 'text-[#e8eaf0]' : 'text-[#b7bcc8]'}">
           {habit.name}
         </div>
-        <div class="text-[12px] text-[#8a8f9c]">
+        <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#8b91a1]">
           {#if sc > 0}
-            🔥 {sc}-day streak ·
+            <AppIcon name="flame" size={12} class="text-[#ffb86b]" />
+            <span>{sc}d streak</span>
+            <span class="text-[#3d414b]">·</span>
           {/if}
-          {week}/7 this week
+          <span>{week}/7 this week</span>
         </div>
       </div>
-      <button class="px-1 text-[#5c616e] active:text-red-400" aria-label="Archive habit" onclick={() => archive(habit)}
-        >✕</button
+      <button
+        class="pressable grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#5c6272]"
+        aria-label="Archive habit"
+        onclick={() => archive(habit)}
       >
+        <AppIcon name="x" size={14} />
+      </button>
     </div>
 
     <!-- last 7 days -->
-    <div class="mt-3 flex justify-between gap-1">
+    <div class="mt-3.5 flex gap-1.5">
       {#each last7 as d (d)}
         {@const done = ($allChecks ?? []).some((c) => c.habitId === habit.id && c.date === d)}
+        {@const isToday = d === t}
         <div class="flex flex-1 flex-col items-center gap-1">
           <div
-            class="h-6 w-full rounded-md {done ? 'bg-[#7fe0a7]/70' : 'bg-white/6'}"
+            class="h-7 w-full rounded-lg transition-colors duration-300 {done
+              ? 'bg-[#7fe0a7]/70'
+              : 'bg-white/5'} {isToday ? 'ring-1 ring-inset ring-white/20' : ''}"
             title={d}
           ></div>
-          <span class="text-[9px] text-[#5c616e]">
+          <span class="text-[9px] text-[#5c6272]">
             {new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'narrow' })}
           </span>
         </div>
@@ -125,14 +161,17 @@
 {/each}
 
 <BottomSheet bind:open={adding} title="New habit">
-  <div class="mb-3 flex flex-wrap gap-2">
+  <div class="mb-4 flex flex-wrap gap-2">
     {#each icons as i (i)}
       <button
-        class="grid h-10 w-10 place-items-center rounded-full text-lg transition {icon === i
-          ? 'bg-[#7c9cff]/20 ring-1 ring-[#7c9cff]'
-          : 'bg-white/5'}"
-        onclick={() => (icon = i)}>{i}</button
+        class="pressable grid h-10 w-10 place-items-center rounded-xl transition-colors {icon === i
+          ? 'bg-[#7c9cff]/20 text-[#7c9cff] ring-1 ring-[#7c9cff]'
+          : 'bg-white/5 text-[#8b91a1]'}"
+        onclick={() => (icon = i)}
+        aria-label={i}
       >
+        <AppIcon name={i} size={19} />
+      </button>
     {/each}
   </div>
   <input class={input} placeholder="e.g. Meditate 10 min" bind:value={name} />

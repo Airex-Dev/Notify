@@ -56,25 +56,25 @@ export interface Setting {
 }
 
 export const CATEGORIES = [
-  { name: 'Food', icon: '🍔' },
-  { name: 'Transport', icon: '🚌' },
-  { name: 'Shopping', icon: '🛍️' },
-  { name: 'Bills', icon: '🧾' },
-  { name: 'Fun', icon: '🎮' },
-  { name: 'Health', icon: '💊' },
-  { name: 'Home', icon: '🏠' },
-  { name: 'Other', icon: '📦' },
+  { name: 'Food', icon: 'utensils' },
+  { name: 'Transport', icon: 'bus' },
+  { name: 'Shopping', icon: 'shopping-bag' },
+  { name: 'Bills', icon: 'receipt' },
+  { name: 'Fun', icon: 'gamepad' },
+  { name: 'Health', icon: 'pill' },
+  { name: 'Home', icon: 'house' },
+  { name: 'Other', icon: 'package' },
 ] as const
 
 export const INCOME_CATEGORIES = [
-  { name: 'Salary', icon: '💼' },
-  { name: 'Freelance', icon: '💻' },
-  { name: 'Gift', icon: '🎁' },
-  { name: 'Other', icon: '📦' },
+  { name: 'Salary', icon: 'briefcase' },
+  { name: 'Freelance', icon: 'laptop' },
+  { name: 'Gift', icon: 'gift' },
+  { name: 'Other', icon: 'package' },
 ] as const
 
 export const categoryIcon = (name: string): string =>
-  [...CATEGORIES, ...INCOME_CATEGORIES].find((c) => c.name === name)?.icon ?? '📦'
+  [...CATEGORIES, ...INCOME_CATEGORIES].find((c) => c.name === name)?.icon ?? 'package'
 
 const db = new Dexie('notify') as Dexie & {
   transactions: EntityTable<Transaction, 'id'>

@@ -32,7 +32,7 @@ export function isSameMonth(a: string, b: string): boolean {
   return a.slice(0, 7) === b.slice(0, 7)
 }
 
-export const currency = (): string => '₹'
+export const currency = (): string => 'DA'
 
 export function money(n: number): string {
   const sign = n < 0 ? '-' : ''
@@ -44,7 +44,7 @@ export function money(n: number): string {
 export function shortMoney(n: number): string {
   const abs = Math.abs(n)
   const sign = n < 0 ? '-' : ''
-  if (abs >= 100000) return `${sign}${currency()}${(abs / 100000).toFixed(1)}L`
+  if (abs >= 1_000_000) return `${sign}${currency()}${(abs / 1_000_000).toFixed(1)}M`
   if (abs >= 1000) return `${sign}${currency()}${(abs / 1000).toFixed(1)}k`
   return `${sign}${currency()}${abs.toLocaleString()}`
 }

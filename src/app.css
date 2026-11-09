@@ -2,6 +2,21 @@
 
 :root {
   color-scheme: dark;
+
+  --bg: #0b0d12;
+  --surface: #14171e;
+  --surface-2: #1b202a;
+  --ink: #e8eaf0;
+  --muted: #8b91a1;
+  --faint: #5c6272;
+  --accent: #7c9cff;
+  --accent-soft: rgba(124, 156, 255, 0.14);
+  --success: #7fe0a7;
+  --danger: #ff8f8f;
+  --line: rgba(255, 255, 255, 0.07);
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html,
@@ -10,18 +25,39 @@ body {
   overscroll-behavior: none;
 }
 
+/* The mounted app must own the viewport height, otherwise short pages leave
+   the tab bar floating in the middle of the screen. */
+#app {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* Phone-first: keep the app column narrow if opened on a desktop browser. */
+@media (min-width: 640px) {
+  #app {
+    max-width: 430px;
+    margin-inline: auto;
+    border-inline: 1px solid rgba(255, 255, 255, 0.04);
+  }
+}
+
 body {
   margin: 0;
-  background: #0f1115;
-  color: #e7e9ee;
+  background:
+    radial-gradient(120% 70% at 100% -10%, rgba(124, 156, 255, 0.12), transparent 62%),
+    radial-gradient(90% 55% at -10% 105%, rgba(127, 224, 167, 0.06), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
   font-family:
-    'Inter',
     system-ui,
     -apple-system,
+    'SF Pro Text',
     'Segoe UI',
     Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
@@ -33,17 +69,112 @@ textarea {
   -webkit-user-select: text;
 }
 
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Native-feel scrolling */
 .scroll-y {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.scroll-y::-webkit-scrollbar {
+  display: none;
 }
 
 .safe-bottom {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 0.35rem);
 }
 
 .safe-top {
   padding-top: env(safe-area-inset-top);
+}
+
+/* ---------- surfaces ---------- */
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
+    var(--surface);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 30px -18px rgba(0, 0, 0, 0.8);
+}
+
+.pressable {
+  transition:
+    transform 0.18s var(--ease-spring),
+    opacity 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+  will-change: transform;
+}
+.pressable:active {
+  transform: scale(0.965);
+}
+
+/* ---------- motion ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.rise {
+  animation: rise 0.5s var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.pop {
+  animation: pop 0.32s var(--ease-spring) both;
+}
+
+.grow-x {
+  transform-origin: left center;
+  animation: grow-x 0.65s var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

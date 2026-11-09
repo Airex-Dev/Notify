@@ -3,7 +3,8 @@
   import { fromDexie } from '../lib/query'
   import { money, today } from '../lib/format'
   import PageHeader from '../lib/PageHeader.svelte'
-  import { input } from '../lib/ui'
+  import AppIcon from '../lib/AppIcon.svelte'
+  import { btn, input } from '../lib/ui'
 
   const t = today()
 
@@ -47,6 +48,7 @@
       ($checks ?? []).some((c) => c.habitId === h.id && c.date === t),
     ).length,
   )
+  const habitPct = $derived(habitTotal > 0 ? habitDone / habitTotal : 0)
 
   const priorities = $derived(
     ($notes ?? [])
@@ -58,6 +60,10 @@
   async function togglePriority(id?: number, done?: boolean) {
     if (id === undefined) return
     await db.notes.update(id, { done: !done, updatedAt: Date.now() })
+  }
+
+  function goToHabits() {
+    document.querySelector<HTMLButtonElement>('nav button[data-tab="habits"]')?.click()
   }
 
   const greeting = $derived.by(() => {
@@ -76,56 +82,98 @@
 
 <PageHeader title="Notify" />
 
-<div class="mb-1 text-[15px] text-[#b7bcc8]">{greeting} 👋</div>
-<div class="mb-5 text-sm text-[#8a8f9c]">{dateLine}</div>
+<!-- greeting -->
+<div class="rise mb-5" style="--delay: 30ms">
+  <div class="text-[28px] font-semibold leading-tight tracking-[-0.03em]">{greeting}</div>
+  <div class="mt-1 text-[13px] text-[#8b91a1]">{dateLine}</div>
+</div>
 
 <!-- check-ins -->
-<div class="mb-4 grid grid-cols-2 gap-2">
-  <div class="rounded-2xl border border-white/8 bg-[#171a21] p-3">
-    <div class="text-[11px] uppercase tracking-wide text-[#8a8f9c]">Morning plan</div>
-    <div class="mt-0.5 text-lg font-bold">☀️ 08:30</div>
+<div class="rise mb-3 grid grid-cols-2 gap-2.5" style="--delay: 70ms">
+  <div class="card flex items-center gap-3 p-3.5">
+    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ffb86b]/10 text-[#ffb86b]">
+      <AppIcon name="sun" size={18} />
+    </span>
+    <div class="min-w-0">
+      <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Morning</div>
+      <div class="text-[15px] font-semibold tabular-nums">08:30</div>
+    </div>
   </div>
-  <div class="rounded-2xl border border-white/8 bg-[#171a21] p-3">
-    <div class="text-[11px] uppercase tracking-wide text-[#8a8f9c]">Evening review</div>
-    <div class="mt-0.5 text-lg font-bold">🌙 23:30</div>
+  <div class="card flex items-center gap-3 p-3.5">
+    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#a78bfa]/12 text-[#b7a6ff]">
+      <AppIcon name="moon" size={18} />
+    </span>
+    <div class="min-w-0">
+      <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Evening</div>
+      <div class="text-[15px] font-semibold tabular-nums">23:30</div>
+    </div>
   </div>
 </div>
 
 <!-- money today -->
-<div class="mb-4 rounded-2xl border border-white/8 bg-[#171a21] p-4">
-  <div class="flex items-center justify-between">
-    <span class="text-sm font-semibold text-[#b7bcc8]">Today's spend</span>
+<div class="card rise mb-3 p-4" style="--delay: 110ms">
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">
+        Today's spend
+      </div>
+      <div
+        class="mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.02em] tabular-nums {over
+          ? 'text-[#ff8f8f]'
+          : ''}"
+      >
+        {money(spent)}
+      </div>
+      {#if dailyBudget > 0}
+        <div class="mt-1.5 text-[12px] {over ? 'text-[#ff8f8f]' : 'text-[#8b91a1]'}">
+          {over
+            ? `${money(spent - dailyBudget)} over budget`
+            : `${money(dailyBudget - spent)} left today`}
+        </div>
+      {:else}
+        <div class="mt-1.5 text-[12px] text-[#8b91a1]">Set a daily budget to track the day</div>
+      {/if}
+    </div>
     <button
-      class="text-[12px] text-[#7c9cff]"
+      class="pressable inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[12px] font-medium text-[#b7bcc8]"
       onclick={() => {
         budgetDraft = String(dailyBudget || '')
-        editingBudget = true
+        editingBudget = !editingBudget
       }}
     >
-      {dailyBudget > 0 ? `budget ${money(dailyBudget)} ✎` : 'set budget'}
+      <AppIcon name="pen-line" size={13} />
+      {dailyBudget > 0 ? 'Edit' : 'Budget'}
     </button>
   </div>
-  <div class="mt-2 flex items-baseline gap-2">
-    <span class="text-2xl font-bold {over ? 'text-[#ff8f8f]' : ''}">{money(spent)}</span>
-    {#if dailyBudget > 0}
-      <span class="text-sm text-[#8a8f9c]">/ {money(dailyBudget)}</span>
-    {/if}
-  </div>
+
   {#if dailyBudget > 0}
-    <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/6">
+    <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/6">
       <div
-        class="h-full rounded-full transition-all {over ? 'bg-[#ff8f8f]' : 'bg-[#7fe0a7]'}"
+        class="h-full rounded-full transition-[width] duration-700 ease-out {over
+          ? 'bg-[#ff8f8f]'
+          : 'bg-[#7fe0a7]'}"
         style="width: {budgetPct}%"
       ></div>
     </div>
-    <div class="mt-1.5 text-[12px] {over ? 'text-[#ff8f8f]' : 'text-[#8a8f9c]'}">
-      {over ? `${money(spent - dailyBudget)} over budget` : `${money(dailyBudget - spent)} left today`}
+    <div class="mt-2 flex justify-between text-[11px] tabular-nums text-[#5c6272]">
+      <span>{money(spent)} spent</span>
+      <span>{Math.round(budgetPct)}%</span>
     </div>
   {/if}
+
   {#if editingBudget}
     <div class="mt-3 flex gap-2">
-      <input class={input} type="number" inputmode="decimal" bind:value={budgetDraft} placeholder="Daily budget" />
-      <button class="shrink-0 rounded-xl bg-[#7c9cff] px-4 text-sm font-semibold text-[#0f1115]" onclick={saveBudget}>
+      <input
+        class={input}
+        type="number"
+        inputmode="decimal"
+        bind:value={budgetDraft}
+        placeholder="Daily budget"
+      />
+      <button
+        class="pressable shrink-0 rounded-2xl bg-[#7c9cff] px-4 text-sm font-semibold text-[#0b0d12]"
+        onclick={saveBudget}
+      >
         Save
       </button>
     </div>
@@ -133,48 +181,73 @@
 </div>
 
 <!-- habits today -->
-<a
-  href="#habits"
-  class="mb-4 flex items-center gap-3 rounded-2xl border border-white/8 bg-[#171a21] p-4"
-  onclick={(e) => {
-    e.preventDefault()
-    document.querySelector<HTMLButtonElement>('nav button:nth-child(5)')?.click()
-  }}
+<button
+  class="card pressable rise mb-3 flex w-full items-center gap-3.5 p-4 text-left"
+  style="--delay: 150ms"
+  onclick={goToHabits}
 >
-  <span class="text-xl">✅</span>
-  <div class="flex-1">
-    <div class="text-sm font-semibold text-[#b7bcc8]">Habits today</div>
-    <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/6">
-      <div
-        class="h-full rounded-full bg-[#7c9cff] transition-all"
-        style="width: {habitTotal > 0 ? (habitDone / habitTotal) * 100 : 0}%"
-      ></div>
+  <div class="relative h-12 w-12 shrink-0">
+    <svg viewBox="0 0 48 48" class="h-12 w-12 -rotate-90">
+      <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="4"
+      ></circle>
+      <circle
+        cx="24"
+        cy="24"
+        r="19"
+        fill="none"
+        stroke="#7c9cff"
+        stroke-width="4"
+        stroke-linecap="round"
+        stroke-dasharray="119.4"
+        stroke-dashoffset={119.4 * (1 - habitPct)}
+        class="transition-[stroke-dashoffset] duration-700 ease-out"
+      ></circle>
+    </svg>
+    <span class="absolute inset-0 grid place-items-center text-[11px] font-semibold tabular-nums">
+      {habitDone}/{habitTotal}
+    </span>
+  </div>
+  <div class="min-w-0 flex-1">
+    <div class="text-[14px] font-medium">Habits today</div>
+    <div class="mt-0.5 text-[12px] text-[#8b91a1]">
+      {habitTotal === 0
+        ? 'Add your first habit'
+        : habitDone === habitTotal
+          ? 'All done — nice work'
+          : `${habitTotal - habitDone} left to check off`}
     </div>
   </div>
-  <span class="text-sm font-bold tabular-nums">{habitDone}/{habitTotal}</span>
-</a>
+  <AppIcon name="chevron-right" size={18} class="shrink-0 text-[#5c6272]" />
+</button>
 
 <!-- priorities -->
-<div class="rounded-2xl border border-white/8 bg-[#171a21] p-4">
-  <div class="mb-2 text-sm font-semibold text-[#b7bcc8]">Top priorities</div>
+<div class="card rise p-4" style="--delay: 190ms">
+  <div class="mb-3 flex items-center justify-between">
+    <div class="text-[13px] font-semibold">Top priorities</div>
+    <span class="text-[11px] tabular-nums text-[#5c6272]">{priorities.length}/3</span>
+  </div>
   {#if priorities.length === 0}
-    <div class="text-[13px] text-[#5c616e]">
-      Nothing pending. Capture a task in <b class="text-[#7c9cff]">Notes</b>.
+    <div class="text-[13px] leading-relaxed text-[#5c6272]">
+      Nothing pending. Capture a task in <span class="text-[#7c9cff]">Notes</span>.
     </div>
   {:else}
-    <div class="space-y-2">
+    <div class="space-y-2.5">
       {#each priorities as p (p.id)}
         <div class="flex items-start gap-3">
           <button
-            class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded border text-[11px] transition {p.done
-              ? 'border-[#7fe0a7] bg-[#7fe0a7]/25 text-[#7fe0a7]'
-              : 'border-white/20'}"
+            class="pressable mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] {p.done
+              ? 'border-[#7fe0a7] bg-[#7fe0a7]/20 text-[#7fe0a7]'
+              : 'border-white/20 text-transparent'}"
             onclick={() => togglePriority(p.id, p.done)}
             aria-label="Toggle done"
           >
-            {p.done ? '✓' : ''}
+            <AppIcon name="check" size={12} strokeWidth={2.4} />
           </button>
-          <span class="text-[14px] leading-snug {p.done ? 'line-through opacity-50' : ''}">{p.text}</span>
+          <span
+            class="text-[14px] leading-snug transition-opacity {p.done
+              ? 'line-through opacity-50'
+              : ''}">{p.text}</span
+          >
         </div>
       {/each}
     </div>

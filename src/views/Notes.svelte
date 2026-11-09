@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { db, type NoteKind } from '../lib/db'
   import { fromDexie } from '../lib/query'
   import { today } from '../lib/format'
   import PageHeader from '../lib/PageHeader.svelte'
-  import { btn, input } from '../lib/ui'
+  import AppIcon from '../lib/AppIcon.svelte'
+  import { input } from '../lib/ui'
 
   let kind = $state<NoteKind>('inbox')
   let capture = $state('')
@@ -63,78 +65,110 @@
 <PageHeader title="Notes" />
 
 <!-- segmented control -->
-<div class="mb-3 flex gap-1 rounded-xl bg-white/5 p-1">
+<div class="relative mb-3 grid grid-cols-2 rounded-2xl bg-white/[0.04] p-1">
+  <div
+    class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-[#7c9cff] shadow-[0_6px_18px_-8px_rgba(124,156,255,0.7)] transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]"
+    style="transform: translateX({kind === 'inbox' ? 0 : 100}%)"
+  ></div>
   {#each ['inbox', 'daily'] as k (k)}
     <button
-      class="flex-1 rounded-lg py-2 text-sm font-semibold transition {kind === k
-        ? 'bg-[#7c9cff] text-[#0f1115]'
-        : 'text-[#8a8f9c]'}"
+      class="pressable relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-semibold transition-colors {kind ===
+      k
+        ? 'text-[#0b0d12]'
+        : 'text-[#8b91a1]'}"
       onclick={() => (kind = k as NoteKind)}
     >
-      {k === 'inbox' ? '📥 Inbox' : `📆 Today`}
+      <AppIcon name={k === 'inbox' ? 'inbox' : 'calendar'} size={15} />
+      {k === 'inbox' ? 'Inbox' : 'Today'}
     </button>
   {/each}
 </div>
 
 <!-- capture -->
-<div class="mb-3 flex gap-2">
+<div class="mb-2.5 flex gap-2">
   <input
     class={input}
-    placeholder={kind === 'inbox' ? 'Quick capture anything…' : "Today's note…"}
+    placeholder={kind === 'inbox' ? 'Capture anything…' : "Today's note…"}
     bind:value={capture}
     onkeydown={onKey}
   />
   <button
-    class="shrink-0 rounded-xl bg-[#7c9cff] px-4 font-semibold text-[#0f1115] active:opacity-80"
+    class="pressable grid w-12 shrink-0 place-items-center rounded-2xl bg-[#7c9cff] text-[#0b0d12] shadow-[0_8px_24px_-10px_rgba(124,156,255,0.7)]"
     class:opacity-40={!capture.trim()}
     disabled={!capture.trim()}
-    onclick={add}>Add</button
+    onclick={add}
+    aria-label="Add note"
   >
+    <AppIcon name="plus" size={20} strokeWidth={2.4} />
+  </button>
 </div>
 
-<input class="{input} mb-3" placeholder="Search…" bind:value={query} />
+<div class="relative mb-3">
+  <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5c6272]">
+    <AppIcon name="search" size={16} />
+  </span>
+  <input class="{input} pl-10" placeholder="Search notes" bind:value={query} />
+</div>
 
 {#if openCount > 0}
-  <div class="mb-2 px-1 text-[12px] text-[#8a8f9c]">{openCount} open</div>
+  <div class="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">
+    {openCount} open
+  </div>
 {/if}
 
 <div class="space-y-2">
   {#each visible() as note (note.id)}
     <div
-      class="flex items-start gap-3 rounded-2xl border border-white/8 bg-[#171a21] px-3 py-3 {note.done
+      animate:flip={{ duration: 250 }}
+      class="card flex items-start gap-3 px-3.5 py-3 transition-opacity duration-300 {note.done
         ? 'opacity-50'
         : ''}"
     >
       <button
-        class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[13px] transition {note.done
-          ? 'border-[#7fe0a7] bg-[#7fe0a7]/25 text-[#7fe0a7]'
-          : 'border-white/20'}"
+        class="pressable mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors {note.done
+          ? 'border-[#7fe0a7] bg-[#7fe0a7]/20 text-[#7fe0a7]'
+          : 'border-white/20 text-transparent'}"
         onclick={() => toggleDone(note.id, note.done)}
         aria-label="Toggle done"
       >
-        {note.done ? '✓' : ''}
+        <AppIcon name="check" size={13} strokeWidth={2.6} />
       </button>
       <div class="min-w-0 flex-1">
-        <div class="whitespace-pre-wrap break-words text-[14px] leading-snug {note.done ? 'line-through' : ''}">
+        <div
+          class="whitespace-pre-wrap break-words text-[14px] leading-snug {note.done
+            ? 'line-through'
+            : ''}"
+        >
           {note.text}
         </div>
         {#if note.tags.length > 0}
           <div class="mt-1.5 flex flex-wrap gap-1">
             {#each note.tags as tag (tag)}
-              <span class="rounded-full bg-[#7c9cff]/12 px-2 py-0.5 text-[11px] text-[#7c9cff]">#{tag}</span>
+              <span class="rounded-full bg-[#7c9cff]/12 px-2 py-0.5 text-[11px] text-[#7c9cff]"
+                >#{tag}</span
+              >
             {/each}
           </div>
         {/if}
       </div>
-      <button class="px-1 text-[#5c616e] active:text-red-400" aria-label="Delete note" onclick={() => remove(note.id)}
-        >✕</button
+      <button
+        class="pressable grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#5c6272]"
+        aria-label="Delete note"
+        onclick={() => remove(note.id)}
       >
+        <AppIcon name="x" size={14} />
+      </button>
     </div>
   {/each}
 </div>
 
 {#if visible().length === 0}
-  <div class="mt-8 text-center text-sm text-[#5c616e]">
-    {kind === 'inbox' ? 'Inbox zero. Capture anything above.' : "Nothing for today yet."}
+  <div class="mt-10 flex flex-col items-center text-center">
+    <span class="mb-3 grid h-12 w-12 place-items-center rounded-full bg-white/5 text-[#5c6272]">
+      <AppIcon name={kind === 'inbox' ? 'inbox' : 'calendar'} size={22} />
+    </span>
+    <div class="text-[13px] leading-relaxed text-[#5c6272]">
+      {kind === 'inbox' ? 'Inbox zero. Capture anything above.' : 'Nothing for today yet.'}
+    </div>
   </div>
 {/if}

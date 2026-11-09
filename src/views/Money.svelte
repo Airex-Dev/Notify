@@ -19,6 +19,7 @@
   } from '../lib/format'
   import PageHeader from '../lib/PageHeader.svelte'
   import BottomSheet from '../lib/BottomSheet.svelte'
+  import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
 
   let month = $state(toISO(new Date()).slice(0, 7)) // YYYY-MM
@@ -106,47 +107,67 @@
 
 <PageHeader title="Money">
   {#snippet action()}
-    <button class={btn.ghost} onclick={() => (adding = true)}>+ Add</button>
+    <button class={btn.ghost} onclick={() => (adding = true)}>
+      <AppIcon name="plus" size={15} strokeWidth={2.2} />
+      Add
+    </button>
   {/snippet}
 </PageHeader>
 
 <!-- month switcher -->
-<div class="mb-4 flex items-center justify-between">
-  <button class={btn.ghost} onclick={() => shiftMonth(-1)}>‹</button>
-  <div class="text-sm font-semibold text-[#b7bcc8]">{monthLabel(month + '-01')}</div>
-  <button class={btn.ghost} onclick={() => shiftMonth(1)}>›</button>
+<div class="mb-3 flex items-center justify-between rounded-2xl border border-white/6 bg-white/[0.03] p-1">
+  <button
+    class="pressable grid h-9 w-9 place-items-center rounded-xl text-[#8b91a1]"
+    aria-label="Previous month"
+    onclick={() => shiftMonth(-1)}
+  >
+    <AppIcon name="chevron-left" size={18} />
+  </button>
+  <div class="text-[13px] font-semibold tracking-wide">{monthLabel(month + '-01')}</div>
+  <button
+    class="pressable grid h-9 w-9 place-items-center rounded-xl text-[#8b91a1]"
+    aria-label="Next month"
+    onclick={() => shiftMonth(1)}
+  >
+    <AppIcon name="chevron-right" size={18} />
+  </button>
 </div>
 
 <!-- summary -->
-<div class="mb-4 grid grid-cols-3 gap-2">
-  <div class="rounded-2xl border border-white/8 bg-[#171a21] p-3 text-center">
-    <div class="text-[11px] uppercase tracking-wide text-[#8a8f9c]">Spent</div>
-    <div class="mt-1 text-[15px] font-bold text-[#ff8f8f]">{shortMoney(spent)}</div>
+<div class="card rise mb-3 grid grid-cols-3 divide-x divide-white/6" style="--delay: 60ms">
+  <div class="px-2 py-3.5 text-center">
+    <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Spent</div>
+    <div class="mt-1 text-[15px] font-semibold tabular-nums text-[#ff8f8f]">{shortMoney(spent)}</div>
   </div>
-  <div class="rounded-2xl border border-white/8 bg-[#171a21] p-3 text-center">
-    <div class="text-[11px] uppercase tracking-wide text-[#8a8f9c]">In</div>
-    <div class="mt-1 text-[15px] font-bold text-[#7fe0a7]">{shortMoney(income)}</div>
+  <div class="px-2 py-3.5 text-center">
+    <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">In</div>
+    <div class="mt-1 text-[15px] font-semibold tabular-nums text-[#7fe0a7]">{shortMoney(income)}</div>
   </div>
-  <div class="rounded-2xl border border-white/8 bg-[#171a21] p-3 text-center">
-    <div class="text-[11px] uppercase tracking-wide text-[#8a8f9c]">Left</div>
-    <div class="mt-1 text-[15px] font-bold">{shortMoney(income - spent)}</div>
+  <div class="px-2 py-3.5 text-center">
+    <div class="text-[10px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Left</div>
+    <div class="mt-1 text-[15px] font-semibold tabular-nums">{shortMoney(income - spent)}</div>
   </div>
 </div>
 
 <!-- category breakdown -->
 {#if byCategory().length > 0}
-  <div class="mb-4 rounded-2xl border border-white/8 bg-[#171a21] p-4">
-    <div class="mb-3 text-sm font-semibold text-[#b7bcc8]">By category</div>
-    <div class="space-y-2.5">
-      {#each byCategory() as [cat, amt] (cat)}
+  <div class="card rise mb-3 p-4" style="--delay: 100ms">
+    <div class="mb-3 text-[13px] font-semibold">By category</div>
+    <div class="space-y-3">
+      {#each byCategory() as [cat, amt], i (cat)}
         {@const pct = spent > 0 ? Math.max(3, (amt / spent) * 100) : 0}
         <div class="flex items-center gap-3">
-          <span class="w-6 text-center">{categoryIcon(cat)}</span>
-          <span class="w-24 shrink-0 truncate text-[13px] text-[#c5c9d3]">{cat}</span>
-          <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/6">
-            <div class="h-full rounded-full bg-[#7c9cff]" style="width: {pct}%"></div>
+          <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/5 text-[#b7bcc8]">
+            <AppIcon name={categoryIcon(cat)} size={14} />
+          </span>
+          <span class="w-20 shrink-0 truncate text-[12px] text-[#c5c9d3]">{cat}</span>
+          <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/6">
+            <div
+              class="grow-x h-full rounded-full bg-[#7c9cff]"
+              style="width: {pct}%; --delay: {i * 60}ms"
+            ></div>
           </div>
-          <span class="w-16 text-right text-[13px] font-medium tabular-nums">{shortMoney(amt)}</span>
+          <span class="w-14 text-right text-[12px] font-medium tabular-nums">{shortMoney(amt)}</span>
         </div>
       {/each}
     </div>
@@ -154,9 +175,9 @@
 {/if}
 
 <!-- transactions -->
-{#each grouped() as [date, list] (date)}
+{#each grouped() as [date, list], gi (date)}
   <div class="mb-3">
-    <div class="mb-1.5 flex justify-between px-1 text-[12px] font-medium text-[#8a8f9c]">
+    <div class="mb-1.5 flex justify-between px-1 text-[11px] font-medium text-[#8b91a1]">
       <span>
         {isSameMonth(date, today()) && date === today()
           ? 'Today'
@@ -172,30 +193,32 @@
         )}
       </span>
     </div>
-    <div class="overflow-hidden rounded-2xl border border-white/8 bg-[#171a21]">
+    <div class="card overflow-hidden p-0">
       {#each list as tx (tx.id)}
-        <div
-          class="flex items-center gap-3 border-b border-white/5 px-3 py-2.5 last:border-0"
-        >
-          <span class="text-lg">{categoryIcon(tx.category)}</span>
+        <div class="flex items-center gap-3 border-b border-white/5 px-3 py-2.5 last:border-0">
+          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/5 text-[#b7bcc8]">
+            <AppIcon name={categoryIcon(tx.category)} size={16} />
+          </span>
           <div class="min-w-0 flex-1">
             <div class="truncate text-[14px] font-medium">{tx.note || tx.category}</div>
-            <div class="text-[11px] text-[#8a8f9c]">
+            <div class="text-[11px] text-[#8b91a1]">
               {tx.category}{tx.type === 'income' ? ' · income' : ''}
             </div>
           </div>
           <span
             class="text-[14px] font-semibold tabular-nums {tx.type === 'income'
               ? 'text-[#7fe0a7]'
-              : 'text-[#e7e9ee]'}"
+              : 'text-[#e8eaf0]'}"
           >
             {tx.type === 'income' ? '+' : '−'}{money(tx.amount)}
           </span>
           <button
-            class="px-1 text-[#5c616e] active:text-red-400"
+            class="pressable grid h-7 w-7 place-items-center rounded-full text-[#5c6272]"
             aria-label="Delete transaction"
-            onclick={() => remove(tx.id)}>✕</button
+            onclick={() => remove(tx.id)}
           >
+            <AppIcon name="x" size={14} />
+          </button>
         </div>
       {/each}
     </div>
@@ -203,29 +226,43 @@
 {/each}
 
 {#if ($txs ?? []).length === 0}
-  <div class="mt-8 text-center text-sm text-[#5c616e]">
-    No transactions this month.<br />Tap <b class="text-[#7c9cff]">+ Add</b> to log your first spend.
+  <div class="mt-10 flex flex-col items-center text-center">
+    <span class="mb-3 grid h-12 w-12 place-items-center rounded-full bg-white/5 text-[#5c6272]">
+      <AppIcon name="wallet" size={22} />
+    </span>
+    <div class="text-[13px] leading-relaxed text-[#5c6272]">
+      No transactions this month.<br />Tap <span class="text-[#7c9cff]">Add</span> to log your first spend.
+    </div>
   </div>
 {/if}
 
 <BottomSheet bind:open={adding} title="Add transaction">
-  <div class="flex gap-2">
+  <div class="relative mb-3 grid grid-cols-2 rounded-2xl bg-black/25 p-1">
+    <div
+      class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] {formType ===
+      'expense'
+        ? 'bg-[#ff8f8f]/15 ring-1 ring-inset ring-[#ff8f8f]/30'
+        : 'bg-[#7fe0a7]/15 ring-1 ring-inset ring-[#7fe0a7]/30'}"
+      style="transform: translateX({formType === 'expense' ? 0 : 100}%)"
+    ></div>
     <button
-      class="flex-1 rounded-xl py-2.5 text-sm font-semibold transition {formType === 'expense'
-        ? 'bg-[#ff8f8f]/15 text-[#ff8f8f] ring-1 ring-[#ff8f8f]/40'
-        : 'bg-white/5 text-[#8a8f9c]'}"
+      class="relative z-10 rounded-xl py-2.5 text-sm font-semibold transition-colors {formType ===
+      'expense'
+        ? 'text-[#ff8f8f]'
+        : 'text-[#8b91a1]'}"
       onclick={() => (formType = 'expense')}>Expense</button
     >
     <button
-      class="flex-1 rounded-xl py-2.5 text-sm font-semibold transition {formType === 'income'
-        ? 'bg-[#7fe0a7]/15 text-[#7fe0a7] ring-1 ring-[#7fe0a7]/40'
-        : 'bg-white/5 text-[#8a8f9c]'}"
+      class="relative z-10 rounded-xl py-2.5 text-sm font-semibold transition-colors {formType ===
+      'income'
+        ? 'text-[#7fe0a7]'
+        : 'text-[#8b91a1]'}"
       onclick={() => (formType = 'income')}>Income</button
     >
   </div>
 
   <input
-    class="{input} mt-3 text-center text-2xl font-bold"
+    class="{input} text-center text-[28px] font-semibold tabular-nums"
     type="number"
     inputmode="decimal"
     placeholder="0"
@@ -235,12 +272,14 @@
   <div class="mt-3 flex flex-wrap gap-2">
     {#each chips as c (c.name)}
       <button
-        class="rounded-full border px-3 py-1.5 text-[13px] transition {formCategory === c.name
+        class="pressable inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors {formCategory ===
+        c.name
           ? 'border-[#7c9cff] bg-[#7c9cff]/15 text-[#7c9cff]'
           : 'border-white/10 bg-white/5 text-[#c5c9d3]'}"
         onclick={() => (formCategory = c.name)}
       >
-        {c.icon} {c.name}
+        <AppIcon name={c.icon} size={14} />
+        {c.name}
       </button>
     {/each}
   </div>
