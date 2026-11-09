@@ -4,12 +4,19 @@
   import { fromDexie } from '../lib/query'
   import { today } from '../lib/format'
   import PageHeader from '../lib/PageHeader.svelte'
+  import BottomSheet from '../lib/BottomSheet.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
-  import { input } from '../lib/ui'
+  import { btn, input } from '../lib/ui'
 
   let kind = $state<NoteKind>('inbox')
   let capture = $state('')
   let query = $state('')
+
+  let editOpen = $state(false)
+  let editingId = $state<number | null>(null)
+  let editText = $state('')
+  let editKind = $state<NoteKind>('inbox')
+  let editDone = $state(false)
 
   const t = today()
 
@@ -57,6 +64,42 @@
     await db.notes.delete(id)
   }
 
+  function openEdit(note: (typeof $notes)[number]) {
+    editingId = note.id ?? null
+    editText = note.text
+    editKind = note.kind
+    editDone = !!note.done
+    editOpen = true
+  }
+
+  async function saveEdit() {
+    if (editingId === null || !editText.trim()) return
+    await db.notes.update(editingId, {
+      text: editText.trim(),
+      kind: editKind,
+      tags: extractTags(editText),
+      done: editDone,
+      updatedAt: Date.now(),
+    })
+    editOpen = false
+  }
+
+  async function deleteNote() {
+    if (editingId !== null) {
+      await db.notes.delete(editingId)
+      editOpen = false
+    }
+  }
+
+  $effect(() => {
+    if (!editOpen) {
+      editingId = null
+      editText = ''
+      editKind = 'inbox'
+      editDone = false
+    }
+  })
+
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Enter') add()
   }
@@ -67,7 +110,7 @@
 <!-- segmented control -->
 <div class="relative mb-3 grid grid-cols-2 rounded-2xl bg-white/[0.04] p-1">
   <div
-    class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-[#7c9cff] shadow-[0_6px_18px_-8px_rgba(124,156,255,0.7)] transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]"
+    class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-[#7c9cff] transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]"
     style="transform: translateX({kind === 'inbox' ? 0 : 100}%)"
   ></div>
   {#each ['inbox', 'daily'] as k (k)}
@@ -93,7 +136,7 @@
     onkeydown={onKey}
   />
   <button
-    class="pressable grid w-12 shrink-0 place-items-center rounded-2xl bg-[#7c9cff] text-[#0b0d12] shadow-[0_8px_24px_-10px_rgba(124,156,255,0.7)]"
+    class="pressable grid w-12 shrink-0 place-items-center rounded-2xl bg-[#7c9cff] text-[#0b0d12]"
     class:opacity-40={!capture.trim()}
     disabled={!capture.trim()}
     onclick={add}
@@ -133,7 +176,7 @@
       >
         <AppIcon name="check" size={13} strokeWidth={2.6} />
       </button>
-      <div class="min-w-0 flex-1">
+      <button class="min-w-0 flex-1 text-left" onclick={() => openEdit(note)}>
         <div
           class="whitespace-pre-wrap break-words text-[14px] leading-snug {note.done
             ? 'line-through'
@@ -150,17 +193,33 @@
             {/each}
           </div>
         {/if}
-      </div>
-      <button
-        class="pressable grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#5c6272]"
-        aria-label="Delete note"
-        onclick={() => remove(note.id)}
-      >
-        <AppIcon name="x" size={14} />
       </button>
     </div>
   {/each}
 </div>
+
+<BottomSheet bind:open={editOpen} title="Edit note">
+  <input class={input} bind:value={editText} placeholder="Note text" />
+  <div class="mt-3 flex gap-1 rounded-xl bg-white/5 p-1">
+    {#each ['inbox', 'daily'] as k (k)}
+      <button
+        class="pressable flex-1 rounded-lg py-2 text-sm font-semibold {editKind === k
+          ? 'bg-[#7c9cff] text-[#0b0d12]'
+          : 'text-[#8b91a1]'}"
+        onclick={() => (editKind = k as NoteKind)}>{k === 'inbox' ? 'Inbox' : 'Today'}</button
+      >
+    {/each}
+  </div>
+  <label class="mt-3 flex items-center justify-between text-[14px]">
+    <span>Done</span>
+    <input type="checkbox" bind:checked={editDone} class="h-5 w-5 accent-[#7c9cff]" />
+  </label>
+  <button class="{btn.primary} mt-4" onclick={saveEdit}>Save</button>
+  <button
+    class="pressable mt-2 w-full rounded-2xl border border-[#ff8f8f]/30 bg-[#ff8f8f]/10 py-3 text-[14px] font-medium text-[#ff8f8f]"
+    onclick={deleteNote}>Delete note</button
+  >
+</BottomSheet>
 
 {#if visible().length === 0}
   <div class="mt-10 flex flex-col items-center text-center">

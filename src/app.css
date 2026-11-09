@@ -45,11 +45,7 @@ body {
 
 body {
   margin: 0;
-  background:
-    radial-gradient(120% 70% at 100% -10%, rgba(124, 156, 255, 0.12), transparent 62%),
-    radial-gradient(90% 55% at -10% 105%, rgba(127, 224, 167, 0.06), transparent 60%),
-    var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--ink);
   font-family:
     system-ui,
@@ -100,12 +96,7 @@ a {
 .card {
   border: 1px solid var(--line);
   border-radius: 1.25rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
-    var(--surface);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 10px 30px -18px rgba(0, 0, 0, 0.8);
+  background: var(--surface);
 }
 
 .pressable {

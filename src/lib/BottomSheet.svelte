@@ -41,7 +41,7 @@
     role="presentation"
   ></div>
   <div
-    class="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[88dvh] max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[28px] border-t border-white/10 bg-[#14171e] px-5 pt-3 pb-5 shadow-[0_-24px_70px_-24px_rgba(0,0,0,0.9)]"
+    class="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[88dvh] max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[28px] border-t border-white/10 bg-[#14171e] px-5 pt-3 pb-5"
     in:sheetIn
     out:sheetOut
     role="dialog"

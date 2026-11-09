@@ -4,6 +4,7 @@
  */
 import type { CalendarEvent } from './db'
 import { fromISO } from './format'
+import { getSetting } from './db'
 
 type LocalNotificationsPlugin = typeof import('@capacitor/local-notifications').LocalNotifications
 
@@ -47,6 +48,7 @@ export async function scheduleReminder(ev: CalendarEvent & { id: number }): Prom
   if (!p || !ev.remind) return
   try {
     await p.cancel({ notifications: [{ id: eventId(ev.id) }] })
+    const offset = await getSetting<number>('reminderOffset', 10)
     const base = fromISO(ev.date)
     let when: Date
     if (ev.time) {
@@ -55,6 +57,7 @@ export async function scheduleReminder(ev: CalendarEvent & { id: number }): Prom
     } else {
       when = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 9, 0, 0, 0)
     }
+    if (offset > 0) when = new Date(when.getTime() - offset * 60_000)
     // Don't schedule in the past
     if (when.getTime() <= Date.now() + 15_000) return
     await p.schedule({
@@ -62,7 +65,7 @@ export async function scheduleReminder(ev: CalendarEvent & { id: number }): Prom
         {
           id: eventId(ev.id),
           title: ev.title,
-          body: ev.time ? `Today at ${ev.time}` : 'Today',
+          body: ev.time ? `At ${ev.time}` : 'Today',
           schedule: { at: when },
           sound: 'default',
         },
@@ -88,6 +91,10 @@ export async function scheduleDailyCheckIns(): Promise<void> {
   const p = (await getPlugin())?.p
   if (!p) return
   try {
+    const morning = await getSetting<string>('morningTime', '08:30')
+    const evening = await getSetting<string>('eveningTime', '23:30')
+    const [mh, mm] = morning.split(':').map(Number)
+    const [eh, em] = evening.split(':').map(Number)
     await p.cancel({ notifications: [{ id: MORNING_ID }, { id: EVENING_ID }] })
     await p.schedule({
       notifications: [
@@ -95,14 +102,14 @@ export async function scheduleDailyCheckIns(): Promise<void> {
           id: MORNING_ID,
           title: 'Morning check-in',
           body: 'Plan your day: sleep, budget, top 3 priorities.',
-          schedule: { on: { hour: 8, minute: 30 }, repeats: true },
+          schedule: { on: { hour: mh, minute: mm }, repeats: true },
           sound: 'default',
         },
         {
           id: EVENING_ID,
           title: 'Evening review',
-          body: 'Log spend, check habits, prep for 23:30 lights out.',
-          schedule: { on: { hour: 23, minute: 30 }, repeats: true },
+          body: 'Log spend, check habits, prep for lights out.',
+          schedule: { on: { hour: eh, minute: em }, repeats: true },
           sound: 'default',
         },
       ],

@@ -24,6 +24,7 @@
 
   let month = $state(toISO(new Date()).slice(0, 7)) // YYYY-MM
   let adding = $state(false)
+  let editingId = $state<number | null>(null)
 
   const monthStart = $derived(month + '-01')
   const monthEnd = $derived(addDays(month + '-01', 32).slice(0, 7) + '-31')
@@ -67,6 +68,25 @@
     if (id !== undefined) await db.transactions.delete(id)
   }
 
+  function openEdit(tx: (typeof $txs)[number]) {
+    editingId = tx.id ?? null
+    formType = tx.type
+    formAmount = String(tx.amount)
+    formCategory = tx.category
+    formNote = tx.note ?? ''
+    formDate = tx.date
+    adding = true
+  }
+
+  function resetForm() {
+    editingId = null
+    formType = 'expense'
+    formAmount = ''
+    formCategory = CATEGORIES[0].name
+    formNote = ''
+    formDate = today()
+  }
+
   /* ---- add form ---- */
   let formType = $state<TxType>('expense')
   let formAmount = $state('')
@@ -79,18 +99,35 @@
 
   async function save() {
     if (!valid) return
-    await db.transactions.add({
-      type: formType,
-      amount: formValue,
-      category: formCategory,
-      note: formNote.trim() || undefined,
-      date: formDate,
-      createdAt: Date.now(),
-    })
-    formAmount = ''
-    formNote = ''
+    if (editingId !== null) {
+      await db.transactions.update(editingId, {
+        type: formType,
+        amount: formValue,
+        category: formCategory,
+        note: formNote.trim() || undefined,
+        date: formDate,
+      })
+    } else {
+      await db.transactions.add({
+        type: formType,
+        amount: formValue,
+        category: formCategory,
+        note: formNote.trim() || undefined,
+        date: formDate,
+        createdAt: Date.now(),
+      })
+    }
+    resetForm()
     adding = false
     if (formDate.slice(0, 7) !== month) month = formDate.slice(0, 7)
+  }
+
+  async function deleteTx() {
+    if (editingId !== null) {
+      await db.transactions.delete(editingId)
+      resetForm()
+      adding = false
+    }
   }
 
   $effect(() => {
@@ -102,12 +139,16 @@
     }
   })
 
+  $effect(() => {
+    if (!adding) resetForm()
+  })
+
   const chips = $derived(formType === 'expense' ? CATEGORIES : INCOME_CATEGORIES)
 </script>
 
 <PageHeader title="Money">
   {#snippet action()}
-    <button class={btn.ghost} onclick={() => (adding = true)}>
+    <button class={btn.ghost} onclick={() => { resetForm(); adding = true }}>
       <AppIcon name="plus" size={15} strokeWidth={2.2} />
       Add
     </button>
@@ -201,7 +242,10 @@
     </div>
     <div class="card overflow-hidden p-0">
       {#each list as tx (tx.id)}
-        <div class="flex items-center gap-3 border-b border-white/5 px-3 py-2.5 last:border-0">
+        <button
+          class="pressable flex w-full items-center gap-3 border-b border-white/5 px-3 py-2.5 text-left last:border-0"
+          onclick={() => openEdit(tx)}
+        >
           <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/5 text-[#b7bcc8]">
             <AppIcon name={categoryIcon(tx.category)} size={16} />
           </span>
@@ -218,14 +262,8 @@
           >
             {tx.type === 'income' ? '+' : '−'}{money(tx.amount)}
           </span>
-          <button
-            class="pressable grid h-7 w-7 place-items-center rounded-full text-[#5c6272]"
-            aria-label="Delete transaction"
-            onclick={() => remove(tx.id)}
-          >
-            <AppIcon name="x" size={14} />
-          </button>
-        </div>
+          <AppIcon name="chevron-right" size={14} class="shrink-0 text-[#3d414b]" />
+        </button>
       {/each}
     </div>
   </div>
@@ -242,7 +280,7 @@
   </div>
 {/if}
 
-<BottomSheet bind:open={adding} title="Add transaction">
+<BottomSheet bind:open={adding} title={editingId !== null ? 'Edit transaction' : 'Add transaction'}>
   <div class="relative mb-3 grid grid-cols-2 rounded-2xl bg-black/25 p-1">
     <div
       class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] {formType ===
@@ -293,7 +331,15 @@
   <input class="{input} mt-3" placeholder="Note (optional)" bind:value={formNote} />
   <input class="{input} mt-3" type="date" bind:value={formDate} />
 
-  <button class="{btn.primary} mt-4" class:opacity-40={!valid} disabled={!valid} onclick={save}>
+  {#if editingId !== null}
+    <button
+      class="pressable mt-3 w-full rounded-2xl border border-[#ff8f8f]/30 bg-[#ff8f8f]/10 py-3 text-[14px] font-medium text-[#ff8f8f]"
+      onclick={deleteTx}
+    >
+      Delete transaction
+    </button>
+  {/if}
+  <button class="{btn.primary} mt-3" class:opacity-40={!valid} disabled={!valid} onclick={save}>
     Save
   </button>
 </BottomSheet>

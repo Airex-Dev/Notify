@@ -45,8 +45,6 @@
     else await db.habitChecks.add({ habitId: id, date: t })
   }
 
-  let adding = $state(false)
-  let name = $state('')
   const icons = [
     'footprints',
     'dumbbell',
@@ -59,6 +57,14 @@
     'sparkles',
     'heart',
   ]
+
+  let adding = $state(false)
+  let name = $state('')
+
+  let editOpen = $state(false)
+  let editingId = $state<number | null>(null)
+  let editName = $state('')
+  let editIcon = $state(icons[0])
   let icon = $state(icons[0])
 
   async function save() {
@@ -72,6 +78,34 @@
   async function archive(habit: Habit) {
     if (habit.id !== undefined) await db.habits.update(habit.id, { archived: true })
   }
+
+  function openEdit(habit: Habit) {
+    editingId = habit.id ?? null
+    editName = habit.name
+    editIcon = habit.icon
+    editOpen = true
+  }
+
+  async function saveEdit() {
+    if (editingId === null || !editName.trim()) return
+    await db.habits.update(editingId, { name: editName.trim(), icon: editIcon })
+    editOpen = false
+  }
+
+  async function archiveHabit() {
+    if (editingId !== null) {
+      await db.habits.update(editingId, { archived: true })
+      editOpen = false
+    }
+  }
+
+  $effect(() => {
+    if (!editOpen) {
+      editingId = null
+      editName = ''
+      editIcon = icons[0]
+    }
+  })
 </script>
 
 <PageHeader title="Habits">
@@ -117,7 +151,7 @@
           </span>
         {/if}
       </button>
-      <div class="min-w-0 flex-1">
+      <button class="min-w-0 flex-1 text-left" onclick={() => openEdit(habit)}>
         <div class="truncate text-[14px] font-semibold {checked ? 'text-[#e8eaf0]' : 'text-[#b7bcc8]'}">
           {habit.name}
         </div>
@@ -129,13 +163,6 @@
           {/if}
           <span>{week}/7 this week</span>
         </div>
-      </div>
-      <button
-        class="pressable grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#5c6272]"
-        aria-label="Archive habit"
-        onclick={() => archive(habit)}
-      >
-        <AppIcon name="x" size={14} />
       </button>
     </div>
 
@@ -163,6 +190,32 @@
     </div>
   </div>
 {/each}
+
+<BottomSheet bind:open={editOpen} title="Edit habit">
+  <div class="mb-4 flex flex-wrap gap-2">
+    {#each icons as i (i)}
+      <button
+        class="pressable grid h-10 w-10 place-items-center rounded-xl {editIcon === i
+          ? 'bg-[#7c9cff]/20 text-[#7c9cff] ring-1 ring-[#7c9cff]'
+          : 'bg-white/5 text-[#8b91a1]'}"
+        onclick={() => (editIcon = i)}
+        aria-label={i}
+      >
+        <AppIcon name={i} size={19} />
+      </button>
+    {/each}
+  </div>
+  <input class={input} placeholder="Habit name" bind:value={editName} />
+  <button class="{btn.primary} mt-4" class:opacity-40={!editName.trim()} disabled={!editName.trim()} onclick={saveEdit}>
+    Save
+  </button>
+  <button
+    class="pressable mt-2 w-full rounded-2xl border border-[#ff8f8f]/30 bg-[#ff8f8f]/10 py-3 text-[14px] font-medium text-[#ff8f8f]"
+    onclick={archiveHabit}
+  >
+    Archive habit
+  </button>
+</BottomSheet>
 
 <BottomSheet bind:open={adding} title="New habit">
   <div class="mb-4 flex flex-wrap gap-2">

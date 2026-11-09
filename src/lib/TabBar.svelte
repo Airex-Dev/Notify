@@ -1,9 +1,10 @@
 <script lang="ts" module>
-  export type Tab = 'dashboard' | 'money' | 'notes' | 'calendar' | 'habits'
+  export type { Tab } from './nav'
 </script>
 
 <script lang="ts">
   import type { Writable } from 'svelte/store'
+  import type { Tab } from './nav'
   import AppIcon from './AppIcon.svelte'
 
   let { tab }: { tab: Writable<Tab> } = $props()

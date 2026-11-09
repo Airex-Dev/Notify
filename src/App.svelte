@@ -1,16 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { writable } from 'svelte/store'
   import { cubicOut } from 'svelte/easing'
+  import { tab } from './lib/nav'
   import { requestPermission, scheduleDailyCheckIns } from './lib/notify'
   import Dashboard from './views/Dashboard.svelte'
   import Money from './views/Money.svelte'
   import Notes from './views/Notes.svelte'
   import Calendar from './views/Calendar.svelte'
   import Habits from './views/Habits.svelte'
+  import Settings from './views/Settings.svelte'
   import TabBar, { type Tab } from './lib/TabBar.svelte'
-
-  const tab = writable<Tab>('dashboard')
 
   let mainEl = $state<HTMLElement>()
 
@@ -31,6 +30,7 @@
     notes: Notes,
     calendar: Calendar,
     habits: Habits,
+    settings: Settings,
   } as const
 
   const View = $derived(views[$tab])

@@ -23,6 +23,12 @@ import Heart from 'lucide-svelte/icons/heart'
 import House from 'lucide-svelte/icons/house'
 import Inbox from 'lucide-svelte/icons/inbox'
 import Laptop from 'lucide-svelte/icons/laptop'
+import Settings from 'lucide-svelte/icons/settings'
+import Trash2 from 'lucide-svelte/icons/trash-2'
+import Download from 'lucide-svelte/icons/download'
+import Upload from 'lucide-svelte/icons/upload'
+import Pencil from 'lucide-svelte/icons/pencil'
+import Clock from 'lucide-svelte/icons/clock'
 import Moon from 'lucide-svelte/icons/moon'
 import NotebookPen from 'lucide-svelte/icons/notebook-pen'
 import Package from 'lucide-svelte/icons/package'
@@ -57,6 +63,12 @@ export const icons = {
   check: Check,
   x: X,
   inbox: Inbox,
+  settings: Settings,
+  trash: Trash2,
+  download: Download,
+  upload: Upload,
+  edit: Pencil,
+  clock: Clock,
 
   // money categories
   utensils: Utensils,

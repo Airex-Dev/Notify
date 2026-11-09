@@ -13,6 +13,7 @@
   let cursor = $state(toISO(new Date()).slice(0, 7) + '-01') // any date in displayed month
   let selected = $state(t)
   let adding = $state(false)
+  let editingId = $state<number | null>(null)
 
   const monthStart = $derived(cursor.slice(0, 7) + '-01')
   const monthEnd = $derived(addDays(monthStart, 32).slice(0, 7) + '-31')
@@ -64,6 +65,16 @@
 
   const valid = $derived(title.trim().length > 0)
 
+  $effect(() => {
+    if (!adding) {
+      editingId = null
+      title = ''
+      time = ''
+      allDay = false
+      remind = true
+    }
+  })
+
   async function save() {
     if (!valid) return
     const ev: CalendarEvent = {
@@ -73,13 +84,48 @@
       remind,
       createdAt: Date.now(),
     }
-    const id = (await db.events.add(ev)) as number
-    if (remind) await scheduleReminder({ ...ev, id })
+    if (editingId !== null) {
+      await cancelReminder(editingId)
+      await db.events.update(editingId, {
+        title: ev.title,
+        date: ev.date,
+        time: ev.time,
+        remind: ev.remind,
+      })
+      if (remind) await scheduleReminder({ ...ev, id: editingId })
+    } else {
+      const id = (await db.events.add(ev)) as number
+      if (remind) await scheduleReminder({ ...ev, id })
+    }
     title = ''
     time = ''
     allDay = false
     remind = true
+    editingId = null
     adding = false
+  }
+
+  function openEdit(ev: CalendarEvent) {
+    editingId = ev.id ?? null
+    title = ev.title
+    selected = ev.date
+    allDay = !ev.time
+    time = ev.time ?? ''
+    remind = ev.remind
+    adding = true
+  }
+
+  async function deleteEvent() {
+    if (editingId !== null) {
+      await cancelReminder(editingId)
+      await db.events.delete(editingId)
+      editingId = null
+      title = ''
+      time = ''
+      allDay = false
+      remind = true
+      adding = false
+    }
   }
 
   async function toggleDone(ev: CalendarEvent) {
@@ -198,7 +244,7 @@
     >
       <AppIcon name="check" size={13} strokeWidth={2.6} />
     </button>
-    <div class="min-w-0 flex-1">
+    <button class="min-w-0 flex-1 text-left" onclick={() => openEdit(ev)}>
       <div class="truncate text-[14px] font-medium {ev.done ? 'line-through' : ''}">{ev.title}</div>
       <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#8b91a1]">
         <span>{ev.time ?? 'All day'}</span>
@@ -206,18 +252,12 @@
           <AppIcon name="bell" size={11} />
         {/if}
       </div>
-    </div>
-    <button
-      class="pressable grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#5c6272]"
-      aria-label="Delete event"
-      onclick={() => remove(ev)}
-    >
-      <AppIcon name="x" size={14} />
     </button>
+    <AppIcon name="chevron-right" size={14} class="shrink-0 text-[#3d414b]" />
   </div>
 {/each}
 
-<BottomSheet bind:open={adding} title="New event">
+<BottomSheet bind:open={adding} title={editingId !== null ? 'Edit event' : 'New event'}>
   <input class={input} placeholder="What's happening?" bind:value={title} />
   <input class="{input} mt-3" type="date" bind:value={selected} />
 
@@ -270,7 +310,15 @@
     </button>
   </div>
 
-  <button class="{btn.primary} mt-5" class:opacity-40={!valid} disabled={!valid} onclick={save}>
+  {#if editingId !== null}
+    <button
+      class="pressable mt-3 w-full rounded-2xl border border-[#ff8f8f]/30 bg-[#ff8f8f]/10 py-3 text-[14px] font-medium text-[#ff8f8f]"
+      onclick={deleteEvent}
+    >
+      Delete event
+    </button>
+  {/if}
+  <button class="{btn.primary} mt-3" class:opacity-40={!valid} disabled={!valid} onclick={save}>
     Save event
   </button>
 </BottomSheet>
