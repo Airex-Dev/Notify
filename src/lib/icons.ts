@@ -9,6 +9,7 @@ import Briefcase from 'lucide-svelte/icons/briefcase'
 import Bus from 'lucide-svelte/icons/bus'
 import CalendarDays from 'lucide-svelte/icons/calendar-days'
 import Check from 'lucide-svelte/icons/check'
+import Circle from 'lucide-svelte/icons/circle'
 import ChevronLeft from 'lucide-svelte/icons/chevron-left'
 import ChevronRight from 'lucide-svelte/icons/chevron-right'
 import CircleCheck from 'lucide-svelte/icons/circle-check'
@@ -61,6 +62,7 @@ export const icons = {
   moon: Moon,
   flame: Flame,
   check: Check,
+  circle: Circle,
   x: X,
   inbox: Inbox,
   settings: Settings,

@@ -58,6 +58,16 @@
     return [...new Set((text.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((s) => s.slice(1).toLowerCase()))]
   }
 
+  function noteTitle(text: string): string {
+    const first = text.split('\n')[0].trim()
+    return first.length > 60 ? first.slice(0, 60) + '…' : first || 'Untitled'
+  }
+
+  function notePreview(text: string): string {
+    const lines = text.split('\n').slice(1).join(' ').trim()
+    return lines.length > 120 ? lines.slice(0, 120) + '…' : lines
+  }
+
   async function add() {
     const text = capture.trim()
     if (!text) return
@@ -198,9 +208,9 @@
   </div>
 {/if}
 
-{#if openCount > 0}
+{#if visible().length > 0}
   <div class="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">
-    {openCount} open
+    {visible().length} {visible().length === 1 ? 'note' : 'notes'}
   </div>
 {/if}
 
@@ -208,37 +218,56 @@
   {#each visible() as note (note.id)}
     <div
       animate:flip={{ duration: 250 }}
-      class="card flex items-start gap-3 px-3.5 py-3 transition-opacity duration-300 {note.done
-        ? 'opacity-50'
-        : ''}"
+      class="card px-4 py-3.5 transition-opacity duration-300 {note.done ? 'opacity-60' : ''}"
     >
-      <button
-        class="pressable mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border {note.done
-          ? 'border-[#7fe0a7] bg-[#7fe0a7]/20 text-[#7fe0a7]'
-          : 'border-white/20 text-transparent'}"
-        onclick={() => toggleDone(note.id, note.done)}
-        aria-label="Toggle done"
+      <div
+        class="block w-full cursor-pointer text-left"
+        role="button"
+        tabindex="0"
+        onclick={() => openEdit(note)}
+        onkeydown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') openEdit(note)
+        }}
       >
-        <AppIcon name="check" size={13} strokeWidth={2.6} />
-      </button>
-      <button class="min-w-0 flex-1 text-left" onclick={() => openEdit(note)}>
-        <div
-          class="whitespace-pre-wrap break-words text-[14px] leading-snug {note.done
-            ? 'line-through'
-            : ''}"
-        >
-          {note.text}
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div
+              class="truncate text-[15px] font-semibold leading-tight {note.done
+                ? 'line-through text-[#8b91a1]'
+                : ''}"
+            >
+              {noteTitle(note.text)}
+            </div>
+            {#if notePreview(note.text)}
+              <div class="mt-1 line-clamp-2 text-[13px] leading-snug text-[#8b91a1]">
+                {notePreview(note.text)}
+              </div>
+            {/if}
+          </div>
+          <button
+            class="pressable mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full {note.done
+              ? 'text-[#7fe0a7]'
+              : 'text-[#3d414b]'}"
+            onclick={(e) => {
+              e.stopPropagation()
+              toggleDone(note.id, note.done)
+            }}
+            aria-label="Toggle done"
+          >
+            <AppIcon name={note.done ? 'check-circle' : 'circle'} size={16} />
+          </button>
         </div>
         {#if note.tags.length > 0}
-          <div class="mt-1.5 flex flex-wrap gap-1">
+          <div class="mt-2 flex flex-wrap gap-1">
             {#each note.tags as tag (tag)}
-              <span class="rounded-full bg-[#7c9cff]/12 px-2 py-0.5 text-[11px] text-[#7c9cff]"
-                >#{tag}</span
-              >
+              <span class="rounded-full bg-[#7c9cff]/10 px-2 py-0.5 text-[10px] text-[#7c9cff]">#{tag}</span>
             {/each}
           </div>
         {/if}
-      </button>
+        <div class="mt-2 text-[10px] text-[#5c6272]">
+          {new Date(note.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+        </div>
+      </div>
     </div>
   {/each}
 </div>
