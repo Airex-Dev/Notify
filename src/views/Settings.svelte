@@ -11,12 +11,15 @@
   let exporting = $state(false)
   let importing = $state(false)
   let message = $state('')
+  let lastBackupAt = $state<number | null>(null)
+  let mergeMode = $state(false)
 
   $effect(() => {
     getSetting<number>('dailyBudget', 0).then((v) => (dailyBudget = v))
     getSetting<string>('morningTime', '08:30').then((v) => (morningTime = v))
     getSetting<string>('eveningTime', '23:30').then((v) => (eveningTime = v))
     getSetting<number>('reminderOffset', 10).then((v) => (reminderOffset = v))
+    getSetting<number | null>('lastBackupAt', null).then((v) => (lastBackupAt = v))
   })
 
   async function saveBudget() {
@@ -57,12 +60,91 @@
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
+      lastBackupAt = Date.now()
+      await setSetting('lastBackupAt', lastBackupAt)
       message = 'Exported'
     } catch (e) {
       message = 'Export failed'
     } finally {
       exporting = false
     }
+  }
+
+  async function shareBackup() {
+    exporting = true
+    message = ''
+    try {
+      const data = {
+        version: 1,
+        exportedAt: Date.now(),
+        transactions: await db.transactions.toArray(),
+        notes: await db.notes.toArray(),
+        events: await db.events.toArray(),
+        habits: await db.habits.toArray(),
+        habitChecks: await db.habitChecks.toArray(),
+        settings: await db.settings.toArray(),
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const file = new File([blob], `notify-backup-${new Date().toISOString().slice(0, 10)}.json`, {
+        type: 'application/json',
+      })
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Notify backup' })
+        lastBackupAt = Date.now()
+        await setSetting('lastBackupAt', lastBackupAt)
+        message = 'Shared'
+      } else {
+        await exportData()
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') message = 'Share failed'
+    } finally {
+      exporting = false
+    }
+  }
+
+  async function autoSnapshot() {
+    try {
+      const data = {
+        version: 1,
+        exportedAt: Date.now(),
+        auto: true,
+        transactions: await db.transactions.toArray(),
+        notes: await db.notes.toArray(),
+        events: await db.events.toArray(),
+        habits: await db.habits.toArray(),
+        habitChecks: await db.habitChecks.toArray(),
+        settings: await db.settings.toArray(),
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `notify-autosnapshot-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function validateImport(data: unknown): data is {
+    transactions?: unknown[]
+    notes?: unknown[]
+    events?: unknown[]
+    habits?: unknown[]
+    habitChecks?: unknown[]
+    settings?: unknown[]
+  } {
+    if (!data || typeof data !== 'object') return false
+    const d = data as Record<string, unknown>
+    const arrays = ['transactions', 'notes', 'events', 'habits', 'habitChecks', 'settings']
+    for (const k of arrays) {
+      if (d[k] !== undefined && !Array.isArray(d[k])) return false
+    }
+    return true
   }
 
   let fileInput: HTMLInputElement
@@ -74,19 +156,44 @@
     try {
       const text = await file.text()
       const data = JSON.parse(text)
+      if (!validateImport(data)) throw new Error('invalid')
+      await autoSnapshot()
       await db.transaction('rw', db.tables, async () => {
-        await db.transactions.clear()
-        await db.notes.clear()
-        await db.events.clear()
-        await db.habits.clear()
-        await db.habitChecks.clear()
-        await db.settings.clear()
-        if (Array.isArray(data.transactions)) await db.transactions.bulkAdd(data.transactions)
-        if (Array.isArray(data.notes)) await db.notes.bulkAdd(data.notes)
-        if (Array.isArray(data.events)) await db.events.bulkAdd(data.events)
-        if (Array.isArray(data.habits)) await db.habits.bulkAdd(data.habits)
-        if (Array.isArray(data.habitChecks)) await db.habitChecks.bulkAdd(data.habitChecks)
-        if (Array.isArray(data.settings)) await db.settings.bulkAdd(data.settings)
+        if (!mergeMode) {
+          await db.transactions.clear()
+          await db.notes.clear()
+          await db.events.clear()
+          await db.habits.clear()
+          await db.habitChecks.clear()
+          await db.settings.clear()
+        }
+        if (Array.isArray(data.transactions)) {
+          const existing = new Set((await db.transactions.toArray()).map((x) => x.id))
+          const toAdd = mergeMode ? data.transactions.filter((x: any) => !existing.has(x.id)) : data.transactions
+          if (toAdd.length) await db.transactions.bulkAdd(toAdd as any)
+        }
+        if (Array.isArray(data.notes)) {
+          const existing = new Set((await db.notes.toArray()).map((x) => x.id))
+          const toAdd = mergeMode ? data.notes.filter((x: any) => !existing.has(x.id)) : data.notes
+          if (toAdd.length) await db.notes.bulkAdd(toAdd as any)
+        }
+        if (Array.isArray(data.events)) {
+          const existing = new Set((await db.events.toArray()).map((x) => x.id))
+          const toAdd = mergeMode ? data.events.filter((x: any) => !existing.has(x.id)) : data.events
+          if (toAdd.length) await db.events.bulkAdd(toAdd as any)
+        }
+        if (Array.isArray(data.habits)) {
+          const existing = new Set((await db.habits.toArray()).map((x) => x.id))
+          const toAdd = mergeMode ? data.habits.filter((x: any) => !existing.has(x.id)) : data.habits
+          if (toAdd.length) await db.habits.bulkAdd(toAdd as any)
+        }
+        if (Array.isArray(data.habitChecks)) {
+          const toAdd = mergeMode ? data.habitChecks : data.habitChecks
+          if (toAdd.length) await db.habitChecks.bulkAdd(toAdd as any)
+        }
+        if (Array.isArray(data.settings) && !mergeMode) {
+          await db.settings.bulkAdd(data.settings as any)
+        }
       })
       message = 'Imported. Reloading…'
       setTimeout(() => location.reload(), 800)
@@ -100,6 +207,7 @@
 
   async function clearAll() {
     if (!confirm('Delete all data? This cannot be undone.')) return
+    await autoSnapshot()
     await db.transaction('rw', db.tables, async () => {
       await db.transactions.clear()
       await db.notes.clear()
@@ -159,14 +267,42 @@
   </div>
 </div>
 
+<!-- backup status -->
+{#if lastBackupAt === null || Date.now() - lastBackupAt > 7 * 24 * 60 * 60 * 1000}
+  <div class="card mb-3 flex items-center gap-3 border-[#ffb86b]/30 bg-[#ffb86b]/5 p-3.5">
+    <AppIcon name="download" size={16} class="text-[#ffb86b]" />
+    <div class="min-w-0 flex-1 text-[12px] text-[#b7bcc8]">
+      {lastBackupAt === null ? 'No backup yet.' : 'Last backup over a week ago.'} Back up your data.
+    </div>
+    <button class="pressable text-[12px] font-semibold text-[#ffb86b]" onclick={shareBackup}>
+      Back up
+    </button>
+  </div>
+{/if}
+
 <!-- data -->
 <div class="card mb-3 p-4">
   <div class="mb-3 text-[13px] font-semibold">Data</div>
+  <div class="mb-2 text-[11px] text-[#8b91a1]">
+    {lastBackupAt
+      ? `Last backed up ${new Date(lastBackupAt).toLocaleDateString()}`
+      : 'Never backed up'}
+  </div>
   <div class="flex flex-col gap-2">
     <button class={btn.ghost} onclick={exportData} disabled={exporting}>
       <AppIcon name="download" size={15} />
       {exporting ? 'Exporting…' : 'Export backup (JSON)'}
     </button>
+    <button class={btn.ghost} onclick={shareBackup} disabled={exporting}>
+      <AppIcon name="upload" size={15} />
+      {exporting ? 'Sharing…' : 'Share backup'}
+    </button>
+    <div class="flex items-center gap-2">
+      <label class="flex items-center gap-2 text-[12px] text-[#8b91a1]">
+        <input type="checkbox" bind:checked={mergeMode} class="h-4 w-4 accent-[#7c9cff]" />
+        Merge on import
+      </label>
+    </div>
     <button class={btn.ghost} onclick={() => fileInput.click()} disabled={importing}>
       <AppIcon name="upload" size={15} />
       {importing ? 'Importing…' : 'Import backup (JSON)'}

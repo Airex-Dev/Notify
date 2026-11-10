@@ -6,6 +6,7 @@
   import BottomSheet from '../lib/BottomSheet.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
+  import { showToast } from '../lib/toast'
 
   const habits = fromDexie(() => db.habits.toArray().then((all) => all.filter((h) => !h.archived)))
   const allChecks = fromDexie(() => db.habitChecks.toArray())
@@ -110,6 +111,13 @@
     if (editingId !== null) {
       await db.habits.update(editingId, { archived: true })
       editOpen = false
+      const id = editingId
+      showToast('Habit archived', {
+        label: 'Undo',
+        fn: async () => {
+          await db.habits.update(id, { archived: false })
+        },
+      })
     }
   }
 

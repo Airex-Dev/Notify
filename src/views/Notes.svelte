@@ -7,6 +7,7 @@
   import BottomSheet from '../lib/BottomSheet.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
+  import { showToast } from '../lib/toast'
 
   let kind = $state<NoteKind>('inbox')
   let capture = $state('')
@@ -94,8 +95,17 @@
 
   async function deleteNote() {
     if (editingId !== null) {
+      const note = await db.notes.get(editingId)
       await db.notes.delete(editingId)
       editOpen = false
+      if (note) {
+        showToast('Note deleted', {
+          label: 'Undo',
+          fn: async () => {
+            await db.notes.put(note)
+          },
+        })
+      }
     }
   }
 

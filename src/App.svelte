@@ -10,6 +10,7 @@
   import Habits from './views/Habits.svelte'
   import Settings from './views/Settings.svelte'
   import TabBar, { type Tab } from './lib/TabBar.svelte'
+import Toast from './lib/Toast.svelte'
 
   let mainEl = $state<HTMLElement>()
 
@@ -58,4 +59,5 @@
     {/key}
   </main>
   <TabBar {tab} />
+  <Toast />
 </div>

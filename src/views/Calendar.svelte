@@ -8,6 +8,7 @@
   import BottomSheet from '../lib/BottomSheet.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
+  import { showToast } from '../lib/toast'
 
   const t = today()
   let cursor = $state(toISO(new Date()).slice(0, 7) + '-01') // any date in displayed month
@@ -117,6 +118,7 @@
 
   async function deleteEvent() {
     if (editingId !== null) {
+      const ev = await db.events.get(editingId)
       await cancelReminder(editingId)
       await db.events.delete(editingId)
       editingId = null
@@ -125,6 +127,15 @@
       allDay = false
       remind = true
       adding = false
+      if (ev) {
+        showToast('Event deleted', {
+          label: 'Undo',
+          fn: async () => {
+            await db.events.put(ev)
+            if (ev.remind) await scheduleReminder({ ...ev, id: ev.id! })
+          },
+        })
+      }
     }
   }
 

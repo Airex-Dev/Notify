@@ -21,6 +21,7 @@
   import BottomSheet from '../lib/BottomSheet.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
+  import { showToast } from '../lib/toast'
 
   let month = $state(toISO(new Date()).slice(0, 7)) // YYYY-MM
   let adding = $state(false)
@@ -136,9 +137,18 @@
 
   async function deleteTx() {
     if (editingId !== null) {
+      const tx = await db.transactions.get(editingId)
       await db.transactions.delete(editingId)
       resetForm()
       adding = false
+      if (tx) {
+        showToast('Transaction deleted', {
+          label: 'Undo',
+          fn: async () => {
+            await db.transactions.put(tx)
+          },
+        })
+      }
     }
   }
 
