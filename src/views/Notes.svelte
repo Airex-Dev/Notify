@@ -8,11 +8,13 @@
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
   import { showToast } from '../lib/toast'
+  import { openNewNote } from '../lib/nav'
 
   let kind = $state<NoteKind>('inbox')
   let capture = $state('')
   let query = $state('')
   let tagFilter = $state('')
+  let captureInput = $state<HTMLInputElement>()
 
   let editOpen = $state(false)
   let editingId = $state<number | null>(null)
@@ -43,6 +45,13 @@
     const s = new Set<string>()
     for (const n of $notes ?? []) for (const t of n.tags) s.add(t)
     return [...s].sort()
+  })
+
+  $effect(() => {
+    if ($openNewNote) {
+      captureInput?.focus()
+      openNewNote.set(false)
+    }
   })
 
   function extractTags(text: string): string[] {

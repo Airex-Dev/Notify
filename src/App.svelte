@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { cubicOut } from 'svelte/easing'
-  import { tab } from './lib/nav'
+  import { tab, openAddExpense, openNewNote } from './lib/nav'
   import { requestPermission, scheduleDailyCheckIns } from './lib/notify'
+  import { App as CapApp } from '@capacitor/app'
   import Dashboard from './views/Dashboard.svelte'
   import Money from './views/Money.svelte'
   import Notes from './views/Notes.svelte'
@@ -17,6 +18,33 @@ import Toast from './lib/Toast.svelte'
   onMount(() => {
     // Ask once for notification permission, then arm the daily check-ins.
     requestPermission().then(() => scheduleDailyCheckIns())
+
+    // App-icon shortcuts / deep links
+    const handleUrl = (url: string) => {
+      if (url.includes('add-expense') || url.includes('add_expense')) {
+        tab.set('money')
+        openAddExpense.set(true)
+      } else if (url.includes('new-note') || url.includes('new_note')) {
+        tab.set('notes')
+        openNewNote.set(true)
+      }
+    }
+    CapApp.addListener('appUrlOpen', ({ url }) => handleUrl(url)).catch(() => {})
+    CapApp.getLaunchUrl()
+      .then((r) => {
+        if (r?.url) handleUrl(r.url)
+      })
+      .catch(() => {})
+
+    // Web fallback via query params
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('add') === 'expense') {
+      tab.set('money')
+      openAddExpense.set(true)
+    } else if (params.get('add') === 'note') {
+      tab.set('notes')
+      openNewNote.set(true)
+    }
   })
 
   // New tab → start at the top, like a native app.

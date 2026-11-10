@@ -4,4 +4,8 @@
     <string name="title_activity_main">Notify</string>
     <string name="package_name">dev.airex.notify</string>
     <string name="custom_url_scheme">dev.airex.notify</string>
+    <string name="shortcut_add_expense_short">Add expense</string>
+    <string name="shortcut_add_expense_long">Add an expense</string>
+    <string name="shortcut_new_note_short">New note</string>
+    <string name="shortcut_new_note_long">Capture a note</string>
 </resources>

@@ -24,11 +24,13 @@
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
   import { showToast } from '../lib/toast'
+  import { openAddExpense } from '../lib/nav'
 
   let month = $state(toISO(new Date()).slice(0, 7)) // YYYY-MM
   let adding = $state(false)
   let editingId = $state<number | null>(null)
   let query = $state('')
+  let quickText = $state('')
 
   const monthStart = $derived(month + '-01')
   const monthEnd = $derived.by(() => {
@@ -113,12 +115,71 @@
     formCategory = CATEGORIES[0].name
     formNote = ''
     formDate = today()
+    quickText = ''
   }
+
+  function parseQuick(text: string): { amount: number; note: string } | null {
+    const m = text.match(/(\d+(?:[.,]\d+)?)/)
+    if (!m) return null
+    const amount = Number(m[1].replace(',', '.'))
+    if (!Number.isFinite(amount) || amount <= 0) return null
+    const note = text.replace(m[0], '').trim()
+    return { amount, note }
+  }
+
+  function suggestCategory(note: string): string {
+    const n = note.toLowerCase()
+    if (!n) return CATEGORIES[0].name
+    const past = [...txs].reverse()
+    for (const t of past) {
+      if (t.note) {
+        const pn = t.note.toLowerCase()
+        if (n.includes(pn) || pn.includes(n)) return t.category
+      }
+    }
+    for (const c of CATEGORIES) {
+      if (n.includes(c.name.toLowerCase())) return c.name
+    }
+    for (const c of INCOME_CATEGORIES) {
+      if (n.includes(c.name.toLowerCase())) return c.name
+    }
+    const counts = new Map<string, number>()
+    for (const t of txs) counts.set(t.category, (counts.get(t.category) ?? 0) + 1)
+    let best: string = CATEGORIES[0].name
+    let bestN = -1
+    for (const [c, cnt] of counts) if (cnt > bestN) {
+      best = c
+      bestN = cnt
+    }
+    return best
+  }
+
+  function applyQuick() {
+    const parsed = parseQuick(quickText)
+    if (!parsed) return
+    formAmount = String(parsed.amount)
+    if (parsed.note) formNote = parsed.note
+    formCategory = suggestCategory(parsed.note)
+    quickText = ''
+  }
+
+  const recentAmounts = $derived(() => {
+    const seen = new Set<number>()
+    const out: number[] = []
+    for (const t of [...txs].reverse()) {
+      if (!seen.has(t.amount)) {
+        seen.add(t.amount)
+        out.push(t.amount)
+        if (out.length >= 6) break
+      }
+    }
+    return out
+  })
 
   /* ---- add form ---- */
   let formType = $state<TxType>('expense')
   let formAmount = $state('')
-  let formCategory = $state<string>(CATEGORIES[0].name)
+  let formCategory = $state<string>('Food')
   let formNote = $state('')
   let formDate = $state(today())
 
@@ -178,6 +239,14 @@
 
   $effect(() => {
     if (!adding) resetForm()
+  })
+
+  $effect(() => {
+    if ($openAddExpense) {
+      resetForm()
+      adding = true
+      openAddExpense.set(false)
+    }
   })
 
   const chips = $derived(formType === 'expense' ? CATEGORIES : INCOME_CATEGORIES)
@@ -326,6 +395,25 @@
 {/if}
 
 <BottomSheet bind:open={adding} title={editingId !== null ? 'Edit transaction' : 'Add transaction'}>
+  <!-- quick add -->
+  <div class="mb-3 flex gap-2">
+    <input
+      class={input}
+      placeholder="Quick: coffee 350"
+      bind:value={quickText}
+      onkeydown={(e) => {
+        if (e.key === 'Enter') applyQuick()
+      }}
+    />
+    <button
+      class="pressable grid w-12 shrink-0 place-items-center rounded-2xl bg-[#7c9cff] text-[#0b0d12]"
+      onclick={applyQuick}
+      aria-label="Parse"
+    >
+      <AppIcon name="plus" size={20} strokeWidth={2.4} />
+    </button>
+  </div>
+
   <div class="relative mb-3 grid grid-cols-2 rounded-2xl bg-black/25 p-1">
     <div
       class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] {formType ===
@@ -357,6 +445,19 @@
     placeholder="0"
     bind:value={formAmount}
   />
+
+  {#if recentAmounts().length > 0 && editingId === null}
+    <div class="mt-2 flex flex-wrap gap-1.5">
+      {#each recentAmounts() as amt (amt)}
+        <button
+          class="pressable rounded-full bg-white/5 px-3 py-1 text-[12px] tabular-nums text-[#b7bcc8]"
+          onclick={() => (formAmount = String(amt))}
+        >
+          {money(amt)}
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   <div class="mt-3 flex flex-wrap gap-2">
     {#each chips as c (c.name)}

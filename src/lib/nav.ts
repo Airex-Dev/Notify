@@ -9,3 +9,5 @@ export type Tab =
   | 'settings'
 
 export const tab = writable<Tab>('dashboard')
+export const openAddExpense = writable(false)
+export const openNewNote = writable(false)
