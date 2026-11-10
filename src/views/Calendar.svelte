@@ -1,7 +1,7 @@
 <script lang="ts">
   import { slide } from 'svelte/transition'
   import { db, type CalendarEvent } from '../lib/db'
-  import { fromDexie } from '../lib/query'
+  import { liveQuery } from 'dexie'
   import { addDays, fromISO, isSameMonth, monthLabel, today, toISO } from '../lib/format'
   import { cancelReminder, scheduleReminder } from '../lib/notify'
   import PageHeader from '../lib/PageHeader.svelte'
@@ -17,21 +17,34 @@
   let editingId = $state<number | null>(null)
 
   const monthStart = $derived(cursor.slice(0, 7) + '-01')
-  const monthEnd = $derived(addDays(monthStart, 32).slice(0, 7) + '-31')
+  const monthEnd = $derived.by(() => {
+    const [y, m] = cursor.slice(0, 7).split('-').map(Number)
+    const last = new Date(y, m, 0).getDate()
+    return `${cursor.slice(0, 7)}-${String(last).padStart(2, '0')}`
+  })
 
-  const events = fromDexie(() =>
-    db.events.where('date').between(monthStart, monthEnd, true, true).toArray(),
-  )
+  let events = $state<CalendarEvent[]>([])
+  $effect(() => {
+    const ms = monthStart
+    const me = monthEnd
+    const sub = liveQuery(() =>
+      db.events.where('date').between(ms, me, true, true).toArray(),
+    ).subscribe({
+      next: (v) => (events = v),
+      error: (e) => console.error('dexie liveQuery error', e),
+    })
+    return () => sub.unsubscribe()
+  })
 
   const dayEvents = $derived(
-    ($events ?? [])
+    (events ?? [])
       .filter((e) => e.date === selected)
       .sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99')),
   )
 
   const eventsByDay = $derived(() => {
     const m = new Map<string, CalendarEvent[]>()
-    for (const e of $events ?? []) {
+    for (const e of events ?? []) {
       if (!m.has(e.date)) m.set(e.date, [])
       m.get(e.date)!.push(e)
     }

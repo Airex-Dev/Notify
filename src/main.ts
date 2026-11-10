@@ -1,4 +1,6 @@
 import { mount } from 'svelte'
+import '@fontsource-variable/inter/index.css'
+import '@fontsource-variable/plus-jakarta-sans/index.css'
 import './app.css'
 import App from './App.svelte'
 

@@ -19,6 +19,7 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   /* iOS-like sheet curve: fast out, gentle settle */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', system-ui, sans-serif;
 }
 
 html,
@@ -48,9 +49,10 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family:
+    'Inter Variable',
+    'Inter',
     system-ui,
     -apple-system,
-    'SF Pro Text',
     'Segoe UI',
     Roboto,
     sans-serif;
@@ -65,6 +67,13 @@ input,
 textarea {
   user-select: text;
   -webkit-user-select: text;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
 }
 
 button,

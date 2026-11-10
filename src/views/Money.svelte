@@ -4,8 +4,10 @@
     INCOME_CATEGORIES,
     categoryIcon,
     db,
+    type Transaction,
     type TxType,
   } from '../lib/db'
+  import { liveQuery } from 'dexie'
   import { fromDexie } from '../lib/query'
   import {
     money,
@@ -29,21 +31,34 @@
   let query = $state('')
 
   const monthStart = $derived(month + '-01')
-  const monthEnd = $derived(addDays(month + '-01', 32).slice(0, 7) + '-31')
+  const monthEnd = $derived.by(() => {
+    const [y, m] = month.split('-').map(Number)
+    const last = new Date(y, m, 0).getDate()
+    return `${month}-${String(last).padStart(2, '0')}`
+  })
 
-  const txs = fromDexie(() =>
-    db.transactions.where('date').between(monthStart, monthEnd, true, true).toArray(),
-  )
+  let txs = $state<Transaction[]>([])
+  $effect(() => {
+    const ms = monthStart
+    const me = monthEnd
+    const sub = liveQuery(() =>
+      db.transactions.where('date').between(ms, me, true, true).toArray(),
+    ).subscribe({
+      next: (v) => (txs = v),
+      error: (e) => console.error('dexie liveQuery error', e),
+    })
+    return () => sub.unsubscribe()
+  })
 
   const q = $derived(query.trim().toLowerCase())
   const filteredTxs = $derived(
     q
-      ? ($txs ?? []).filter(
+      ? txs.filter(
           (t) =>
             t.category.toLowerCase().includes(q) ||
             (t.note ?? '').toLowerCase().includes(q),
         )
-      : ($txs ?? []),
+      : txs,
   )
 
   const spent = $derived(
@@ -63,7 +78,7 @@
   })
 
   const grouped = $derived(() => {
-    const days = new Map<string, typeof $txs>()
+    const days = new Map<string, Transaction[]>()
     for (const t of [...filteredTxs].sort((a, b) => b.createdAt - a.createdAt)) {
       if (!days.has(t.date)) days.set(t.date, [])
       days.get(t.date)!.push(t)
@@ -81,7 +96,7 @@
     if (id !== undefined) await db.transactions.delete(id)
   }
 
-  function openEdit(tx: (typeof $txs)[number]) {
+  function openEdit(tx: Transaction) {
     editingId = tx.id ?? null
     formType = tx.type
     formAmount = String(tx.amount)
