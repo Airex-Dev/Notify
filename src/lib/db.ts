@@ -94,6 +94,15 @@ db.version(1).stores({
   settings: 'key',
 })
 
+db.version(2).stores({
+  transactions: '++id, type, category, date, createdAt',
+  notes: '++id, kind, date, updatedAt',
+  events: '++id, date, remind',
+  habits: '++id, name, archived',
+  habitChecks: '++id, habitId, &[habitId+date], date',
+  settings: 'key',
+})
+
 export { db }
 
 /* ---------- settings helpers ---------- */

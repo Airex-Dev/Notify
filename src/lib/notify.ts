@@ -26,6 +26,27 @@ function getPlugin(): Promise<PluginHolder | null> {
   return pluginPromise
 }
 
+export async function sendTestNotification(): Promise<boolean> {
+  const p = (await getPlugin())?.p
+  if (!p) return false
+  try {
+    await p.schedule({
+      notifications: [
+        {
+          id: 999_999,
+          title: 'Notify test',
+          body: 'Notifications are working.',
+          schedule: { at: new Date(Date.now() + 5_000) },
+          sound: 'default',
+        },
+      ],
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function requestPermission(): Promise<boolean> {
   const p = (await getPlugin())?.p
   if (!p) return false
@@ -48,7 +69,8 @@ export async function scheduleReminder(ev: CalendarEvent & { id: number }): Prom
   if (!p || !ev.remind) return
   try {
     await p.cancel({ notifications: [{ id: eventId(ev.id) }] })
-    const offset = await getSetting<number>('reminderOffset', 10)
+    const offset =
+      ev.minutesBefore !== undefined ? ev.minutesBefore : await getSetting<number>('reminderOffset', 10)
     const base = fromISO(ev.date)
     let when: Date
     if (ev.time) {

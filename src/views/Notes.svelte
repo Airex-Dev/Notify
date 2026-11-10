@@ -2,7 +2,8 @@
   import { flip } from 'svelte/animate'
   import { db, type NoteKind } from '../lib/db'
   import { fromDexie } from '../lib/query'
-  import { today } from '../lib/format'
+  import { today as todayStore } from '../lib/today'
+  import { today as todayFn } from '../lib/format'
   import PageHeader from '../lib/PageHeader.svelte'
   import BottomSheet from '../lib/BottomSheet.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
@@ -22,11 +23,11 @@
   let editKind = $state<NoteKind>('inbox')
   let editDone = $state(false)
 
-  const t = today()
+  const t = $derived($todayStore)
 
   const notes = fromDexie(() => db.notes.toArray())
 
-  const visible = $derived(() => {
+  const visible = $derived.by(() => {
     let list = ($notes ?? []).filter((n) => (kind === 'inbox' ? true : n.date === t))
     if (kind === 'inbox') list = list.filter((n) => n.kind === 'inbox')
     else list = list.filter((n) => n.kind === 'daily')
@@ -39,9 +40,9 @@
     })
   })
 
-  const openCount = $derived(visible().filter((n) => !n.done).length)
+  const openCount = $derived(visible.filter((n) => !n.done).length)
 
-  const allTags = $derived(() => {
+  const allTags = $derived.by(() => {
     const s = new Set<string>()
     for (const n of $notes ?? []) for (const t of n.tags) s.add(t)
     return [...s].sort()
@@ -87,11 +88,6 @@
     await db.notes.update(id, { done: !done, updatedAt: Date.now() })
   }
 
-  async function remove(id?: number) {
-    if (id === undefined) return
-    await db.notes.delete(id)
-  }
-
   function openEdit(note: (typeof $notes)[number]) {
     editingId = note.id ?? null
     editText = note.text
@@ -102,11 +98,13 @@
 
   async function saveEdit() {
     if (editingId === null || !editText.trim()) return
+    const existing = await db.notes.get(editingId)
     await db.notes.update(editingId, {
       text: editText.trim(),
       kind: editKind,
       tags: extractTags(editText),
       done: editDone,
+      date: editKind === 'daily' ? todayFn() : (existing?.date ?? todayFn()),
       updatedAt: Date.now(),
     })
     editOpen = false
@@ -190,9 +188,9 @@
   <input class="{input} pl-10" placeholder="Search notes" bind:value={query} />
 </div>
 
-{#if allTags().length > 0}
+{#if allTags.length > 0}
   <div class="mb-3 flex flex-wrap gap-1.5">
-    {#each allTags() as tag (tag)}
+    {#each allTags as tag (tag)}
       <button
         class="pressable rounded-full px-2.5 py-1 text-[11px] {tagFilter === tag
           ? 'bg-[#7c9cff] text-[#0b0d12]'
@@ -208,14 +206,14 @@
   </div>
 {/if}
 
-{#if visible().length > 0}
+{#if visible.length > 0}
   <div class="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">
-    {visible().length} {visible().length === 1 ? 'note' : 'notes'}
+    {visible.length} {visible.length === 1 ? 'note' : 'notes'}
   </div>
 {/if}
 
 <div class="space-y-2">
-  {#each visible() as note (note.id)}
+  {#each visible as note (note.id)}
     <div
       animate:flip={{ duration: 250 }}
       class="card px-4 py-3.5 transition-opacity duration-300 {note.done ? 'opacity-60' : ''}"
@@ -295,7 +293,7 @@
   >
 </BottomSheet>
 
-{#if visible().length === 0}
+{#if visible.length === 0}
   <div class="mt-10 flex flex-col items-center text-center">
     <span class="mb-3 grid h-12 w-12 place-items-center rounded-full bg-white/5 text-[#5c6272]">
       <AppIcon name={kind === 'inbox' ? 'inbox' : 'calendar'} size={22} />

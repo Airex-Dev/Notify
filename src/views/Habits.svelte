@@ -1,56 +1,39 @@
 <script lang="ts">
   import { db, type Habit } from '../lib/db'
   import { fromDexie } from '../lib/query'
-  import { addDays, today } from '../lib/format'
+  import { addDays } from '../lib/format'
+  import { today as todayStore } from '../lib/today'
   import PageHeader from '../lib/PageHeader.svelte'
   import BottomSheet from '../lib/BottomSheet.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
   import { showToast } from '../lib/toast'
+  import { currentStreak, longestStreak as longestStreakFn, weekScore as weekScoreFn } from '../lib/streaks'
 
   const habits = fromDexie(() => db.habits.toArray().then((all) => all.filter((h) => !h.archived)))
   const allChecks = fromDexie(() => db.habitChecks.toArray())
 
-  const t = today()
+  const t = $derived($todayStore)
   const last7 = $derived(Array.from({ length: 7 }, (_, i) => addDays(t, i - 6)))
 
   const todaySet = $derived(
     new Set(($allChecks ?? []).filter((c) => c.date === t).map((c) => c.habitId)),
   )
 
+  function habitDates(habitId: number): Set<string> {
+    return new Set(($allChecks ?? []).filter((c) => c.habitId === habitId).map((c) => c.date))
+  }
+
   function streak(habitId: number): number {
-    const dates = new Set(
-      ($allChecks ?? []).filter((c) => c.habitId === habitId).map((c) => c.date),
-    )
-    let n = 0
-    let day = t
-    if (!dates.has(day)) day = addDays(day, -1) // grace: today unchecked doesn't break yet
-    while (dates.has(day)) {
-      n++
-      day = addDays(day, -1)
-    }
-    return n
+    return currentStreak(habitDates(habitId), t)
   }
 
   function longestStreak(habitId: number): number {
-    const dates = [...new Set(($allChecks ?? []).filter((c) => c.habitId === habitId).map((c) => c.date))].sort()
-    let best = 0
-    let cur = 0
-    let prev: string | null = null
-    for (const d of dates) {
-      if (prev && addDays(prev, 1) === d) cur++
-      else cur = 1
-      if (cur > best) best = cur
-      prev = d
-    }
-    return best
+    return longestStreakFn(habitDates(habitId))
   }
 
   function weekScore(habitId: number): number {
-    const dates = new Set(
-      ($allChecks ?? []).filter((c) => c.habitId === habitId).map((c) => c.date),
-    )
-    return last7.filter((d) => dates.has(d)).length
+    return weekScoreFn(habitDates(habitId), last7)
   }
 
   async function toggle(habit: Habit) {

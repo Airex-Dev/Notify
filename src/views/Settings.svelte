@@ -1,5 +1,9 @@
 <script lang="ts">
   import { db, getSetting, setSetting } from '../lib/db'
+  import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
+  import { Share } from '@capacitor/share'
+  import { requestPermission, scheduleReminder, cancelReminder } from '../lib/notify'
+  import { validateImport } from '../lib/importValidation'
   import PageHeader from '../lib/PageHeader.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
@@ -13,6 +17,26 @@
   let message = $state('')
   let lastBackupAt = $state<number | null>(null)
   let mergeMode = $state(false)
+  let notifStatus = $state('unknown')
+  let testingNotif = $state(false)
+
+  async function checkNotif() {
+    const ok = await requestPermission()
+    notifStatus = ok ? 'granted' : 'denied'
+  }
+
+  async function testNotif() {
+    testingNotif = true
+    try {
+      const { sendTestNotification } = await import('../lib/notify')
+      const ok = await sendTestNotification()
+      notifStatus = ok ? 'test sent (5s)' : 'test failed'
+    } catch {
+      notifStatus = 'test failed'
+    } finally {
+      testingNotif = false
+    }
+  }
 
   $effect(() => {
     getSetting<number>('dailyBudget', 0).then((v) => (dailyBudget = v))
@@ -20,6 +44,7 @@
     getSetting<string>('eveningTime', '23:30').then((v) => (eveningTime = v))
     getSetting<number>('reminderOffset', 10).then((v) => (reminderOffset = v))
     getSetting<number | null>('lastBackupAt', null).then((v) => (lastBackupAt = v))
+    checkNotif()
   })
 
   async function saveBudget() {
@@ -37,6 +62,30 @@
     if (!Number.isNaN(v) && v >= 0) await setSetting('reminderOffset', v)
   }
 
+  async function saveFile(filename: string, content: string): Promise<void> {
+    try {
+      const { uri } = await Filesystem.writeFile({
+        path: filename,
+        data: content,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      })
+      await Share.share({ title: filename, url: uri, dialogTitle: 'Save backup' })
+      return
+    } catch {
+      // Web fallback
+    }
+    const blob = new Blob([content], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
+
   async function exportData() {
     exporting = true
     message = ''
@@ -51,15 +100,8 @@
         habitChecks: await db.habitChecks.toArray(),
         settings: await db.settings.toArray(),
       }
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `notify-backup-${new Date().toISOString().slice(0, 10)}.json`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      const filename = `notify-backup-${new Date().toISOString().slice(0, 10)}.json`
+      await saveFile(filename, JSON.stringify(data, null, 2))
       lastBackupAt = Date.now()
       await setSetting('lastBackupAt', lastBackupAt)
       message = 'Exported'
@@ -84,20 +126,13 @@
         habitChecks: await db.habitChecks.toArray(),
         settings: await db.settings.toArray(),
       }
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const file = new File([blob], `notify-backup-${new Date().toISOString().slice(0, 10)}.json`, {
-        type: 'application/json',
-      })
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Notify backup' })
-        lastBackupAt = Date.now()
-        await setSetting('lastBackupAt', lastBackupAt)
-        message = 'Shared'
-      } else {
-        await exportData()
-      }
+      const filename = `notify-backup-${new Date().toISOString().slice(0, 10)}.json`
+      await saveFile(filename, JSON.stringify(data, null, 2))
+      lastBackupAt = Date.now()
+      await setSetting('lastBackupAt', lastBackupAt)
+      message = 'Shared'
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') message = 'Share failed'
+      if ((e as Error)?.name !== 'AbortError') message = 'Share failed'
     } finally {
       exporting = false
     }
@@ -116,35 +151,13 @@
         habitChecks: await db.habitChecks.toArray(),
         settings: await db.settings.toArray(),
       }
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `notify-autosnapshot-${new Date().toISOString().slice(0, 10)}.json`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      await saveFile(
+        `notify-autosnapshot-${new Date().toISOString().slice(0, 10)}.json`,
+        JSON.stringify(data, null, 2),
+      )
     } catch {
       /* ignore */
     }
-  }
-
-  function validateImport(data: unknown): data is {
-    transactions?: unknown[]
-    notes?: unknown[]
-    events?: unknown[]
-    habits?: unknown[]
-    habitChecks?: unknown[]
-    settings?: unknown[]
-  } {
-    if (!data || typeof data !== 'object') return false
-    const d = data as Record<string, unknown>
-    const arrays = ['transactions', 'notes', 'events', 'habits', 'habitChecks', 'settings']
-    for (const k of arrays) {
-      if (d[k] !== undefined && !Array.isArray(d[k])) return false
-    }
-    return true
   }
 
   let fileInput: HTMLInputElement
@@ -195,6 +208,8 @@
           await db.settings.bulkAdd(data.settings as any)
         }
       })
+      const importedEvents = await db.events.toArray()
+      for (const ev of importedEvents) if (ev.remind && ev.id) await scheduleReminder({ ...ev, id: ev.id })
       message = 'Imported. Reloading…'
       setTimeout(() => location.reload(), 800)
     } catch (err) {
@@ -207,6 +222,8 @@
 
   async function clearAll() {
     if (!confirm('Delete all data? This cannot be undone.')) return
+    const evs = await db.events.toArray()
+    for (const ev of evs) if (ev.id) await cancelReminder(ev.id)
     await autoSnapshot()
     await db.transaction('rw', db.tables, async () => {
       await db.transactions.clear()
@@ -279,6 +296,28 @@
     </button>
   </div>
 {/if}
+
+<!-- notifications -->
+<div class="card mb-3 p-4">
+  <div class="mb-3 text-[13px] font-semibold">Notifications</div>
+  <div class="flex items-center justify-between gap-3">
+    <span class="text-[13px] text-[#8b91a1]">Permission</span>
+    <span class="text-[13px] font-medium {notifStatus === 'granted' ? 'text-[#7fe0a7]' : 'text-[#ff8f8f]'}">
+      {notifStatus}
+    </span>
+  </div>
+  <button class="{btn.ghost} mt-3" onclick={checkNotif}>
+    <AppIcon name="bell" size={15} />
+    Re-check
+  </button>
+  <button class="{btn.ghost} mt-2" onclick={testNotif} disabled={testingNotif}>
+    <AppIcon name="bell" size={15} />
+    {testingNotif ? 'Sending…' : 'Send test notification'}
+  </button>
+  <div class="mt-2 text-[11px] text-[#5c6272]">
+    On Android, disable battery optimization for Notify to avoid dropped reminders.
+  </div>
+</div>
 
 <!-- data -->
 <div class="card mb-3 p-4">

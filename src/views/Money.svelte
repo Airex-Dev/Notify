@@ -70,7 +70,7 @@
     filteredTxs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0),
   )
 
-  const byCategory = $derived(() => {
+  const byCategory = $derived.by(() => {
     const map = new Map<string, number>()
     for (const t of filteredTxs) {
       if (t.type !== 'expense') continue
@@ -79,7 +79,7 @@
     return [...map.entries()].sort((a, b) => b[1] - a[1])
   })
 
-  const grouped = $derived(() => {
+  const grouped = $derived.by(() => {
     const days = new Map<string, Transaction[]>()
     for (const t of [...filteredTxs].sort((a, b) => b.createdAt - a.createdAt)) {
       if (!days.has(t.date)) days.set(t.date, [])
@@ -92,10 +92,6 @@
     const d = fromISO(month + '-01')
     d.setMonth(d.getMonth() + delta)
     month = toISO(d).slice(0, 7)
-  }
-
-  async function remove(id?: number) {
-    if (id !== undefined) await db.transactions.delete(id)
   }
 
   function openEdit(tx: Transaction) {
@@ -163,7 +159,7 @@
     quickText = ''
   }
 
-  const recentAmounts = $derived(() => {
+  const recentAmounts = $derived.by(() => {
     const seen = new Set<number>()
     const out: number[] = []
     for (const t of [...txs].reverse()) {
@@ -311,11 +307,11 @@
 </div>
 
 <!-- category breakdown -->
-{#if byCategory().length > 0}
+{#if byCategory.length > 0}
   <div class="card mb-3 p-4">
     <div class="mb-3 text-[13px] font-semibold">By category</div>
     <div class="space-y-3">
-      {#each byCategory() as [cat, amt], i (cat)}
+      {#each byCategory as [cat, amt], i (cat)}
         {@const pct = spent > 0 ? Math.max(3, (amt / spent) * 100) : 0}
         <div class="flex items-center gap-3">
           <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/5 text-[#b7bcc8]">
@@ -336,7 +332,7 @@
 {/if}
 
 <!-- transactions -->
-{#each grouped() as [date, list], gi (date)}
+{#each grouped as [date, list], gi (date)}
   <div class="mb-3">
     <div class="mb-1.5 flex justify-between px-1 text-[11px] font-medium text-[#8b91a1]">
       <span>
@@ -446,9 +442,9 @@
     bind:value={formAmount}
   />
 
-  {#if recentAmounts().length > 0 && editingId === null}
+  {#if recentAmounts.length > 0 && editingId === null}
     <div class="mt-2 flex flex-wrap gap-1.5">
-      {#each recentAmounts() as amt (amt)}
+      {#each recentAmounts as amt (amt)}
         <button
           class="pressable rounded-full bg-white/5 px-3 py-1 text-[12px] tabular-nums text-[#b7bcc8]"
           onclick={() => (formAmount = String(amt))}

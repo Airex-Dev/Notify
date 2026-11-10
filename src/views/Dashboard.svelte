@@ -1,18 +1,46 @@
 <script lang="ts">
   import { db, getSetting, setSetting } from '../lib/db'
   import { fromDexie } from '../lib/query'
-  import { addDays, fromISO, money, today } from '../lib/format'
+  import { addDays, fromISO, money } from '../lib/format'
+  import { today as todayStore } from '../lib/today'
+  import { tab } from '../lib/nav'
+  import { liveQuery } from 'dexie'
+  import type { CalendarEvent } from '../lib/db'
   import PageHeader from '../lib/PageHeader.svelte'
   import AppIcon from '../lib/AppIcon.svelte'
   import { btn, input } from '../lib/ui'
 
-  const t = today()
+  const t = $derived($todayStore)
+  let morningTime = $state('08:30')
+  let eveningTime = $state('23:30')
+  $effect(() => {
+    getSetting<string>('morningTime', '08:30').then((v) => (morningTime = v))
+    getSetting<string>('eveningTime', '23:30').then((v) => (eveningTime = v))
+  })
 
   const txs = fromDexie(() => db.transactions.where('date').equals(t).toArray())
   const habits = fromDexie(() => db.habits.toArray().then((a) => a.filter((h) => !h.archived)))
   const checks = fromDexie(() => db.habitChecks.where('date').equals(t).toArray())
   const notes = fromDexie(() => db.notes.toArray())
-  const nextEvent = fromDexie(() => db.events.where('date').aboveOrEqual(t).first())
+  let nextEvent = $state<CalendarEvent | undefined>(undefined)
+  $effect(() => {
+    const todayStr = t
+    const sub = liveQuery(() =>
+      db.events.where('date').aboveOrEqual(todayStr).toArray(),
+    ).subscribe({
+      next: (v) => {
+        const upcoming = (v ?? [])
+          .filter((e) => !e.done && e.date >= todayStr)
+          .sort((a, b) => {
+            if (a.date !== b.date) return a.date.localeCompare(b.date)
+            return (a.time ?? '99:99').localeCompare(b.time ?? '99:99')
+          })
+        nextEvent = upcoming[0]
+      },
+      error: (e) => console.error('dexie liveQuery error', e),
+    })
+    return () => sub.unsubscribe()
+  })
 
   const spent = $derived(
     ($txs ?? [])
@@ -64,15 +92,15 @@
   }
 
   function goToHabits() {
-    document.querySelector<HTMLButtonElement>('nav button[data-tab="habits"]')?.click()
+    tab.set('habits')
   }
 
   function goToCalendar() {
-    document.querySelector<HTMLButtonElement>('nav button[data-tab="calendar"]')?.click()
+    tab.set('calendar')
   }
 
   const nextLabel = $derived.by(() => {
-    const e = $nextEvent
+    const e = nextEvent
     if (!e) return ''
     if (e.date === t) return 'Today'
     if (e.date === addDays(t, 1)) return 'Tomorrow'
@@ -113,11 +141,11 @@
   </span>
   <span class="inline-flex items-center gap-1.5">
     <AppIcon name="sun" size={13} class="text-[#ffb86b]" />
-    08:30
+    {morningTime}
   </span>
   <span class="inline-flex items-center gap-1.5">
     <AppIcon name="moon" size={13} class="text-[#b7a6ff]" />
-    23:30
+    {eveningTime}
   </span>
 </div>
 
@@ -238,9 +266,9 @@
   </span>
   <div class="min-w-0 flex-1">
     <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">Next up</div>
-    {#if $nextEvent}
-      <div class="truncate text-[14px] font-medium">{$nextEvent.title}</div>
-      <div class="text-[12px] text-[#8b91a1]">{nextLabel} · {$nextEvent.time ?? 'All day'}</div>
+    {#if nextEvent}
+      <div class="truncate text-[14px] font-medium">{nextEvent.title}</div>
+      <div class="text-[12px] text-[#8b91a1]">{nextLabel} · {nextEvent.time ?? 'All day'}</div>
     {:else}
       <div class="text-[13px] text-[#5c6272]">Nothing scheduled</div>
     {/if}

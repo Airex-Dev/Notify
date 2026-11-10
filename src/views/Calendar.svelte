@@ -2,7 +2,9 @@
   import { slide } from 'svelte/transition'
   import { db, type CalendarEvent } from '../lib/db'
   import { liveQuery } from 'dexie'
-  import { addDays, fromISO, isSameMonth, monthLabel, today, toISO } from '../lib/format'
+  import { addDays, fromISO, isSameMonth, monthLabel, toISO } from '../lib/format'
+  import { today as todayStore } from '../lib/today'
+  import { get } from 'svelte/store'
   import { cancelReminder, scheduleReminder } from '../lib/notify'
   import PageHeader from '../lib/PageHeader.svelte'
   import BottomSheet from '../lib/BottomSheet.svelte'
@@ -10,9 +12,9 @@
   import { btn, input } from '../lib/ui'
   import { showToast } from '../lib/toast'
 
-  const t = today()
+  const t = $derived($todayStore)
   let cursor = $state(toISO(new Date()).slice(0, 7) + '-01') // any date in displayed month
-  let selected = $state(t)
+  let selected = $state(get(todayStore))
   let adding = $state(false)
   let editingId = $state<number | null>(null)
 
@@ -42,7 +44,7 @@
       .sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99')),
   )
 
-  const eventsByDay = $derived(() => {
+  const eventsByDay = $derived.by(() => {
     const m = new Map<string, CalendarEvent[]>()
     for (const e of events ?? []) {
       if (!m.has(e.date)) m.set(e.date, [])
@@ -51,7 +53,7 @@
     return m
   })
 
-  const grid = $derived(() => {
+  const grid = $derived.by(() => {
     const first = fromISO(monthStart)
     const lead = (first.getDay() + 6) % 7 // Monday-first
     const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
@@ -154,14 +156,12 @@
 
   async function toggleDone(ev: CalendarEvent) {
     if (ev.id === undefined) return
-    await db.events.update(ev.id, { done: !ev.done })
+    const nowDone = !ev.done
+    await db.events.update(ev.id, { done: nowDone })
+    if (nowDone) await cancelReminder(ev.id)
+    else if (ev.remind) await scheduleReminder({ ...ev, id: ev.id, done: false })
   }
 
-  async function remove(ev: CalendarEvent) {
-    if (ev.id === undefined) return
-    await cancelReminder(ev.id)
-    await db.events.delete(ev.id)
-  }
 </script>
 
 <PageHeader title="Calendar">
@@ -199,11 +199,11 @@
   {/each}
 </div>
 <div class="mb-4 grid grid-cols-7 gap-1">
-  {#each grid() as cell, i (i)}
+  {#each grid as cell, i (i)}
     {#if cell === null}
       <div class="aspect-square"></div>
     {:else}
-      {@const hasEvent = eventsByDay().has(cell)}
+      {@const hasEvent = eventsByDay.has(cell)}
       {@const isToday = cell === t}
       {@const isSel = cell === selected}
       <button
