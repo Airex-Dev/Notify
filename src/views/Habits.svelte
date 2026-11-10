@@ -31,6 +31,20 @@
     return n
   }
 
+  function longestStreak(habitId: number): number {
+    const dates = [...new Set(($allChecks ?? []).filter((c) => c.habitId === habitId).map((c) => c.date))].sort()
+    let best = 0
+    let cur = 0
+    let prev: string | null = null
+    for (const d of dates) {
+      if (prev && addDays(prev, 1) === d) cur++
+      else cur = 1
+      if (cur > best) best = cur
+      prev = d
+    }
+    return best
+  }
+
   function weekScore(habitId: number): number {
     const dates = new Set(
       ($allChecks ?? []).filter((c) => c.habitId === habitId).map((c) => c.date),
@@ -159,6 +173,9 @@
           {#if sc > 0}
             <AppIcon name="flame" size={12} class="text-[#ffb86b]" />
             <span>{sc}d streak</span>
+            {#if longestStreak(habit.id!) > sc}
+              <span class="text-[#3d414b]">· best {longestStreak(habit.id!)}d</span>
+            {/if}
             <span class="text-[#3d414b]">·</span>
           {/if}
           <span>{week}/7 this week</span>

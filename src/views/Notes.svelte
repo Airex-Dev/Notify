@@ -11,6 +11,7 @@
   let kind = $state<NoteKind>('inbox')
   let capture = $state('')
   let query = $state('')
+  let tagFilter = $state('')
 
   let editOpen = $state(false)
   let editingId = $state<number | null>(null)
@@ -28,6 +29,7 @@
     else list = list.filter((n) => n.kind === 'daily')
     const q = query.trim().toLowerCase()
     if (q) list = list.filter((n) => n.text.toLowerCase().includes(q))
+    if (tagFilter) list = list.filter((n) => n.tags.includes(tagFilter))
     return list.sort((a, b) => {
       if (!!a.done !== !!b.done) return a.done ? 1 : -1
       return b.updatedAt - a.updatedAt
@@ -35,6 +37,12 @@
   })
 
   const openCount = $derived(visible().filter((n) => !n.done).length)
+
+  const allTags = $derived(() => {
+    const s = new Set<string>()
+    for (const n of $notes ?? []) for (const t of n.tags) s.add(t)
+    return [...s].sort()
+  })
 
   function extractTags(text: string): string[] {
     return [...new Set((text.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((s) => s.slice(1).toLowerCase()))]
@@ -152,6 +160,24 @@
   </span>
   <input class="{input} pl-10" placeholder="Search notes" bind:value={query} />
 </div>
+
+{#if allTags().length > 0}
+  <div class="mb-3 flex flex-wrap gap-1.5">
+    {#each allTags() as tag (tag)}
+      <button
+        class="pressable rounded-full px-2.5 py-1 text-[11px] {tagFilter === tag
+          ? 'bg-[#7c9cff] text-[#0b0d12]'
+          : 'bg-white/5 text-[#7c9cff]'}"
+        onclick={() => (tagFilter = tagFilter === tag ? '' : tag)}
+      >
+        #{tag}
+      </button>
+    {/each}
+    {#if tagFilter}
+      <button class="pressable text-[11px] text-[#8b91a1]" onclick={() => (tagFilter = '')}>Clear</button>
+    {/if}
+  </div>
+{/if}
 
 {#if openCount > 0}
   <div class="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[#8b91a1]">

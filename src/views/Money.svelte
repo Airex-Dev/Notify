@@ -25,6 +25,7 @@
   let month = $state(toISO(new Date()).slice(0, 7)) // YYYY-MM
   let adding = $state(false)
   let editingId = $state<number | null>(null)
+  let query = $state('')
 
   const monthStart = $derived(month + '-01')
   const monthEnd = $derived(addDays(month + '-01', 32).slice(0, 7) + '-31')
@@ -33,16 +34,27 @@
     db.transactions.where('date').between(monthStart, monthEnd, true, true).toArray(),
   )
 
+  const q = $derived(query.trim().toLowerCase())
+  const filteredTxs = $derived(
+    q
+      ? ($txs ?? []).filter(
+          (t) =>
+            t.category.toLowerCase().includes(q) ||
+            (t.note ?? '').toLowerCase().includes(q),
+        )
+      : ($txs ?? []),
+  )
+
   const spent = $derived(
-    ($txs ?? []).filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
+    filteredTxs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
   )
   const income = $derived(
-    ($txs ?? []).filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0),
+    filteredTxs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0),
   )
 
   const byCategory = $derived(() => {
     const map = new Map<string, number>()
-    for (const t of $txs ?? []) {
+    for (const t of filteredTxs) {
       if (t.type !== 'expense') continue
       map.set(t.category, (map.get(t.category) ?? 0) + t.amount)
     }
@@ -51,7 +63,7 @@
 
   const grouped = $derived(() => {
     const days = new Map<string, typeof $txs>()
-    for (const t of [...($txs ?? [])].sort((a, b) => b.createdAt - a.createdAt)) {
+    for (const t of [...filteredTxs].sort((a, b) => b.createdAt - a.createdAt)) {
       if (!days.has(t.date)) days.set(t.date, [])
       days.get(t.date)!.push(t)
     }
@@ -174,6 +186,14 @@
   </button>
 </div>
 
+<!-- search -->
+<div class="relative mb-3">
+  <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5c6272]">
+    <AppIcon name="search" size={16} />
+  </span>
+  <input class="{input} pl-10" placeholder="Search transactions" bind:value={query} />
+</div>
+
 <!-- summary -->
 <div class="card mb-3 grid grid-cols-3 divide-x divide-white/6">
   <div class="px-2 py-3.5 text-center">
@@ -269,7 +289,7 @@
   </div>
 {/each}
 
-{#if ($txs ?? []).length === 0}
+{#if filteredTxs.length === 0}
   <div class="mt-10 flex flex-col items-center text-center">
     <span class="mb-3 grid h-12 w-12 place-items-center rounded-full bg-white/5 text-[#5c6272]">
       <AppIcon name="wallet" size={22} />

@@ -72,6 +72,12 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Native-feel scrolling */
 .scroll-y {
   overflow-y: auto;
@@ -100,6 +106,7 @@ a {
 }
 
 .pressable {
+  cursor: pointer;
   transition:
     transform 0.18s var(--ease-spring),
     opacity 0.18s ease,
